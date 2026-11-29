@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sunny Sisiw</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap">
 <style>
@@ -63,6 +63,56 @@
     position: absolute; transform: translateY(-50%); background: #fffaf2ee; border: 2px solid #d7a99b;
     border-radius: 99px; padding: 2px 10px; font-size: 0.75rem; font-weight: 700; pointer-events: none;
   }
+  input {
+    display: block; width: min(100%, 320px); margin: 8px auto 0; font: inherit; color: inherit;
+    background: #fffdf8; border: 2px solid #e5bcae; border-radius: 99px; padding: 9px 16px;
+  }
+  details { margin: 16px 0 6px; }
+  summary { cursor: pointer; }
+  #controls, #pad { display: flex; justify-content: center; align-items: center; gap: 8px; }
+  #tip { display: none; font-size: 0.8rem; }
+  button, canvas { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  button { touch-action: manipulation; }
+  .move, #jump, canvas { touch-action: none; user-select: none; -webkit-user-select: none; }
+  #path .node { touch-action: pan-y; }
+
+  /* phones and tablets: big thumb buttons, walk on the left and jump on the right */
+  body.touch { padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+  .touch #controls { justify-content: space-between; margin-top: 8px; }
+  .touch .move { width: 84px; height: 84px; padding: 0; font-size: 2rem; margin: 0 0 6px; }
+  .touch #jump { width: 116px; height: 116px; border-radius: 50%; padding: 0; font-size: 1.4rem; margin: 0 0 6px; }
+  .touch .move.pressed, .touch #jump.pressed { transform: scale(0.92); filter: brightness(0.9); }
+  .touch #tip { display: block; }
+  .touch.playing h1 { font-size: 1.4rem; }
+  @media (max-width: 360px) {
+    .touch .move { width: 70px; height: 76px; }
+    .touch #jump { width: 98px; height: 98px; }
+  }
+  /* sideways phone: the game fills the screen and the buttons float over the corners */
+  @media (orientation: landscape) and (max-height: 560px) {
+    body.touch.playing main { max-width: none; padding: 4px; border: 0; box-shadow: none; }
+    .touch.playing h1, .touch.playing #tip { display: none; }
+    .touch.playing .scores { margin: 0 0 2px; font-size: 0.8rem; }
+    .touch.playing #message { font-size: 0.8rem; margin-bottom: 2px; }
+    .touch.playing canvas { width: min(calc(100% - 320px), calc((100dvh - 106px) * 2)); margin: 0 auto; }
+    .touch.playing .move { width: 68px; height: 80px; }
+    .touch.playing #pad { gap: 6px; }
+    .touch.playing #jump { width: 100px; height: 100px; }
+    .touch.playing #controls { position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); pointer-events: none; }
+    .touch.playing #controls button { pointer-events: auto; opacity: 0.8; }
+    .touch.playing #result { position: fixed; left: 0; right: 0; top: 38%; z-index: 2; }
+    .touch.playing #back, .touch.playing #sound { padding: 5px 14px; margin-top: 2px; }
+  }
+  .mascot { font-size: 4.5rem; line-height: 1.2; animation: bounce 0.9s infinite alternate; }
+  h2 { color: #8a73bd; font-size: 1.35rem; }
+  #tabs { display: flex; justify-content: center; flex-wrap: wrap; }
+  #tabs button { opacity: 0.55; font-size: 0.9rem; padding: 8px 14px; }
+  #tabs button[aria-pressed="true"] { opacity: 1; background: linear-gradient(#c9b4ee, #a78fd8); border-color: #8a73bd; box-shadow: 0 4px 0 #8a73bd; }
+  #peek { display: block; margin-top: 8px; font-size: 0.85rem; }
+  #peek input { display: inline; width: auto; margin: 0 4px 0 0; }
+  #submitLogin { font-size: 1.15rem; padding: 12px 30px; }
+  button.link { background: none; border: 0; box-shadow: none; color: #8a73bd; text-shadow: none; text-decoration: underline; }
+  button.link:disabled { background: none; box-shadow: none; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </head>
@@ -76,6 +126,7 @@
     </div>
     <p class="hint">Pick a difficulty, then tap a level!</p>
     <button id="openShop">🛍️ Shop</button>
+    <button id="openAccount">👤 Sign in</button>
     <div id="modes">
       <button data-mode="easy">🌱 Easy</button>
       <button data-mode="normal">🌼 Normal</button>
@@ -88,6 +139,40 @@
     <p class="hint" id="shopMessage">Spend the coins you earn in the game!</p>
     <div id="items"></div>
     <button id="closeShop">🗺️ Back to map</button>
+  </section>
+  <section id="account" hidden>
+    <div id="welcome">
+      <div class="mascot" aria-hidden="true">🐥</div>
+      <h2>Welcome, friend!</h2>
+    </div>
+    <p class="hint" id="accountTitle">👤 My account</p>
+    <p id="accountMessage" role="status"></p>
+    <div id="signedOut">
+      <div id="tabs">
+        <button type="button" id="tabNew" aria-pressed="true">🌱 New player</button>
+        <button type="button" id="tabOld" aria-pressed="false">💛 I have an account</button>
+      </div>
+      <form id="loginForm">
+        <input id="email" type="email" placeholder="Email" autocomplete="email" aria-label="Email">
+        <input id="password" type="password" placeholder="Password (6+ characters)" autocomplete="new-password" aria-label="Password">
+        <label id="peek"><input type="checkbox" id="showPassword"> Show password</label>
+        <button type="submit" id="submitLogin" class="needs-cloud">Create account and play</button>
+        <br><button type="button" id="forgot" class="needs-cloud link" hidden>Forgot password?</button>
+      </form>
+      <button type="button" id="guest">Play as guest</button>
+      <p><small>We use your email only to save your game.</small></p>
+    </div>
+    <div id="signedIn" hidden>
+      <p>Signed in as <b id="who"></b></p>
+      <button id="signOut">Sign out</button>
+      <details>
+        <summary>Delete my account</summary>
+        <p><small>This permanently removes your account, coins and progress.</small></p>
+        <input id="deletePassword" type="password" placeholder="Type your password" autocomplete="current-password" aria-label="Password to delete account">
+        <button id="deleteAccount">Delete forever</button>
+      </details>
+    </div>
+    <button id="closeAccount">🗺️ Back to map</button>
   </section>
   <section id="play" hidden>
   <div class="scores">
@@ -103,15 +188,24 @@
     <button id="next">Next level ➜</button>
     <button id="retry">Play again</button>
   </div>
-  <button id="left" class="move" aria-label="Walk left">◀</button>
-  <button id="jump">Jump!</button>
-  <button id="right" class="move" aria-label="Walk right">▶</button>
-  <br>
+  <div id="controls">
+    <div id="pad">
+      <button id="left" class="move" aria-label="Walk left">◀</button>
+      <button id="right" class="move" aria-label="Walk right">▶</button>
+    </div>
+    <button id="jump">Jump!</button>
+  </div>
+  <p id="tip" class="hint">Tap the game or Jump! to hop</p>
   <button id="back">🗺️ Map</button>
   <button id="sound">🔊 Sound on</button>
   </section>
 </main>
 <script>
+// STEP: paste your Firebase project values between the quotes to turn on sign-in
+const FIREBASE = { apiKey: "", projectId: "" };
+// true = players must sign in before they can play
+const REQUIRE_SIGN_IN = true;
+
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 ctx.scale(2, 2); // draw at double resolution for sharp graphics
@@ -146,6 +240,7 @@ try {
 } catch (e) {}
 function saveWallet() {
   try { localStorage.setItem("sunnysisiw-wallet", JSON.stringify(wallet)); } catch (e) {}
+  changed();
 }
 let coins = [], nextCoin = 1;
 
@@ -153,6 +248,7 @@ const goalFor = n => Math.round((100 + (n - 1) * 15) * MODES[mode].goal);
 const virusChance = () => Math.min(0.85, (0.35 + level * 0.025) * MODES[mode].virus);
 
 let words = [];
+let buffered = 0;
 let px = 90, facing = 1, walking = false; // the chick's position
 const held = { left: new Set(), right: new Set() };
 let state = "map", obstacles, y, vy, score, zap, blast, nextSpawn, clock = 0, overAt = 0;
@@ -193,7 +289,7 @@ function pop(text, color) {
 function reset() {
   px = PX; facing = 1; walking = false;
   words = [];
-  coins = []; nextCoin = 1;
+  coins = []; nextCoin = 1; buffered = 0;
   obstacles = []; y = 0; vy = 0; score = 0; zap = 0; blast = 0; nextSpawn = 1;
 }
 
@@ -287,7 +383,8 @@ function jump() {
     $("result").hidden = true;
     state = "playing";
   }
-  if (y > 0) return;
+  if (y > 0) { buffered = 0.18; return; } // tapped a bit early: jump on landing
+  buffered = 0;
   vy = 620;
   sounds.jump();
   const pick = Math.floor(Math.random() * 4);
@@ -345,6 +442,11 @@ function update(dt) {
   obstacles = obstacles.filter(o => o.type === "virus"
     ? o.mode !== "gone"
     : o.x > -60);
+
+  if (buffered > 0) {
+    buffered -= dt;
+    if (y === 0) jump();
+  }
 
   // collect floating coins
   nextCoin -= t;
@@ -999,7 +1101,8 @@ function win() {
   wallet.coins += prize;
   saveWallet();
   progress[mode][level - 1] = Math.max(progress[mode][level - 1] || 0, earned);
-  try { localStorage.setItem("sunnysisiw-progress", JSON.stringify(progress)); } catch (e) {}
+  store.set("progress", progress);
+  changed();
   say(level === LEVELS ? "👑 You finished every level!" : "🎉 Level " + level + " complete!");
   words = []; pop("YOU WIN!", "#ff4f8b");
   pop((firstWin && level % 5 === 0 ? "🎁 TREASURE +" : "🪙 +") + prize, "#d98a14");
@@ -1014,6 +1117,7 @@ function startLevel(n) {
   overAt = 0;
   reset();
   state = "ready";
+  document.body.classList.add("playing");
   $("map").hidden = true;
   $("play").hidden = false;
   $("result").hidden = true;
@@ -1022,11 +1126,14 @@ function startLevel(n) {
 
 let mapArt = null;
 function showMap() {
+  if (mustSignIn()) return showAccount(); // no playing before sign-in
   state = "map";
+  document.body.classList.remove("playing");
   held.left.clear(); held.right.clear();
   $("play").hidden = true;
   $("map").hidden = false;
   $("shop").hidden = true;
+  $("account").hidden = true;
   $("wallet").textContent = wallet.coins;
   $("shieldCount").textContent = wallet.shields;
   for (const b of $("modes").children) b.setAttribute("aria-pressed", b.dataset.mode === mode);
@@ -1103,19 +1210,307 @@ for (const b of $("modes").children)
 $("back").addEventListener("click", showMap);
 $("next").addEventListener("click", () => startLevel(level + 1));
 $("retry").addEventListener("click", () => startLevel(level));
+// ================= Sign in and cloud save (Firebase REST API) =================
+const configured = () => Boolean(FIREBASE.apiKey && FIREBASE.projectId);
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem("sunnysisiw-" + key)); } catch (e) { return null; } },
+  set(key, value) { try { localStorage.setItem("sunnysisiw-" + key, JSON.stringify(value)); } catch (e) {} }
+};
+let session = store.get("session"); // { uid, email, refreshToken } - the password is never stored
+let token = null, tokenUntil = 0, syncTimer = null, syncing = Promise.resolve(), changes = 0;
+let syncNote = "";
+let guest = false, newPlayer = true;
+// guests are only allowed while cloud sign-in is not set up (or sign-in is optional)
+const guestAllowed = () => !REQUIRE_SIGN_IN || !configured();
+const mustSignIn = () => !session && !(guest && guestAllowed());
+
+async function request(url, options) {
+  let response;
+  try { response = await fetch(url, options); }
+  catch (e) { throw new Error("OFFLINE"); }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(body.error?.message || "HTTP " + response.status);
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+
+const authCall = (action, data) => request(
+  `https://identitytoolkit.googleapis.com/v1/accounts:${action}?key=${FIREBASE.apiKey}`,
+  { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+
+function friendly(error) {
+  const code = String(error.message).split(" ")[0];
+  return {
+    OFFLINE: "No internet. Your progress stays on this device for now.",
+    EMAIL_EXISTS: "That email already has an account. Tap Sign in.",
+    INVALID_LOGIN_CREDENTIALS: "Wrong email or password.",
+    INVALID_PASSWORD: "Wrong email or password.",
+    EMAIL_NOT_FOUND: "Wrong email or password.",
+    INVALID_EMAIL: "Please check your email address.",
+    MISSING_PASSWORD: "Please type your password.",
+    WEAK_PASSWORD: "Use a password with at least 6 characters.",
+    TOO_MANY_ATTEMPTS_TRY_LATER: "Too many tries. Please wait a little."
+  }[code] || "Something went wrong (" + code + ").";
+}
+
+async function idToken() {
+  if (token && Date.now() < tokenUntil) return token;
+  const owner = session;
+  const body = await request(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE.apiKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: owner.refreshToken })
+  });
+  if (session !== owner) throw new Error("SIGNED_OUT");
+  session.refreshToken = body.refresh_token;
+  store.set("session", session);
+  token = body.id_token;
+  tokenUntil = Date.now() + (Number(body.expires_in) - 60) * 1000;
+  return token;
+}
+
+const saveUrl = uid =>
+  `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/players/${uid}`;
+
+function applySave(newProgress, newWallet) {
+  for (const key in progress) progress[key] = newProgress[key];
+  wallet = newWallet;
+  store.set("progress", progress);
+  store.set("wallet", wallet);
+}
+
+// Combines this device with the cloud: best stars always win
+function merge(cloud, useCloudWallet) {
+  const merged = {};
+  for (const key in progress) {
+    const theirs = Array.isArray(cloud.progress?.[key]) ? cloud.progress[key] : [];
+    merged[key] = Array.from({ length: LEVELS }, (_, i) => Math.max(progress[key][i] || 0, theirs[i] || 0));
+  }
+  const chosen = { coins: 0, shields: 0, owned: [], hat: "", ...(useCloudWallet ? cloud.wallet : wallet) };
+  chosen.owned = [...new Set([...wallet.owned, ...(cloud.wallet?.owned || [])])];
+  applySave(merged, chosen);
+}
+
+async function doSync() {
+  if (!session || !configured()) return;
+  const owner = session, auth = { Authorization: "Bearer " + await idToken() };
+  let cloud = null;
+  try {
+    const doc = await request(saveUrl(owner.uid), { headers: auth });
+    cloud = JSON.parse(doc.fields.data.stringValue);
+  } catch (error) {
+    if (error.status !== 404) throw error; // 404 means a brand new player
+  }
+  if (session !== owner) return;
+  if (cloud) {
+    // a device joining for the first time, or with nothing new, takes the cloud coins
+    const joining = store.get("owner") !== owner.uid;
+    merge(cloud, joining || !store.get("dirty"));
+  }
+  store.set("owner", owner.uid);
+  const sent = changes;
+  await request(saveUrl(owner.uid), {
+    method: "PATCH",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { data: { stringValue: JSON.stringify({ progress, wallet }) } } })
+  });
+  if (changes === sent) store.set("dirty", false);
+}
+
+// one sync at a time
+function sync() {
+  syncing = syncing.catch(() => {}).then(doSync).then(
+    () => { syncNote = "☁️ Saved to your account"; refreshAccount(); },
+    error => {
+      if (/TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED/.test(error.message)) {
+        forgetSession();
+        syncNote = "Please sign in again.";
+      } else syncNote = friendly(error);
+      refreshAccount();
+      throw error;
+    });
+  return syncing;
+}
+
+function changed() {
+  changes++;
+  store.set("dirty", true);
+  if (!session) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => sync().catch(() => {}), 2000);
+}
+
+function forgetSession() {
+  session = null; token = null; tokenUntil = 0;
+  clearTimeout(syncTimer);
+  store.set("session", null);
+}
+
+// removes this player's data from the device, so the next player starts clean
+function clearDevice() {
+  applySave({ easy: [], normal: [], hard: [] }, { coins: 0, shields: 0, owned: [], hat: "" });
+  store.set("owner", null);
+  store.set("dirty", false);
+}
+
+function refreshAccount() {
+  $("openAccount").textContent = session ? "👤 " + session.email.split("@")[0] : "👤 Sign in";
+  $("signedOut").hidden = Boolean(session);
+  $("signedIn").hidden = !session;
+  if (session) {
+    $("who").textContent = session.email;
+    $("accountMessage").textContent = syncNote;
+  }
+  if (!$("map").hidden) {
+    $("wallet").textContent = wallet.coins;
+    $("shieldCount").textContent = wallet.shields;
+  }
+}
+
+function chooseTab(isNew) {
+  newPlayer = isNew;
+  $("tabNew").setAttribute("aria-pressed", isNew);
+  $("tabOld").setAttribute("aria-pressed", !isNew);
+  $("submitLogin").textContent = isNew ? "Create account and play" : "Sign in and continue";
+  $("password").autocomplete = isNew ? "new-password" : "current-password";
+  $("forgot").hidden = isNew;
+}
+
+function showAccount() {
+  state = "map";
+  document.body.classList.remove("playing");
+  for (const id of ["map", "shop", "play"]) $(id).hidden = true;
+  $("account").hidden = false;
+  $("deletePassword").value = "";
+  const gate = mustSignIn(); // the welcome screen before the game
+  $("welcome").hidden = !gate;
+  $("accountTitle").hidden = gate;
+  $("closeAccount").hidden = gate;
+  $("guest").hidden = !(gate && guestAllowed());
+  $("accountMessage").textContent = !configured() ? "Sign-in isn't set up yet, so play as a guest for now."
+    : session ? syncNote : syncNote || "Sign in to play and keep your progress.";
+  refreshAccount();
+  for (const el of $("account").querySelectorAll("#loginForm input, .needs-cloud, #deletePassword, #deleteAccount")) el.disabled = !configured();
+}
+
+async function busy(work) {
+  const buttons = [...$("account").querySelectorAll("button")].filter(b => !b.disabled);
+  buttons.forEach(b => b.disabled = true);
+  try { await work(); }
+  catch (error) { $("accountMessage").textContent = friendly(error); }
+  finally { buttons.forEach(b => b.disabled = false); }
+}
+
+async function signIn() {
+  const action = newPlayer ? "signUp" : "signInWithPassword";
+  const email = $("email").value.trim(), password = $("password").value;
+  if (!email || !password) { $("accountMessage").textContent = "Type your email and password."; return; }
+  $("accountMessage").textContent = "Please wait…";
+  const body = await authCall(action, { email, password, returnSecureToken: true });
+  // never mix another player's progress into this account
+  const previous = store.get("owner");
+  if (previous && previous !== body.localId) clearDevice();
+  session = { uid: body.localId, email: body.email, refreshToken: body.refreshToken };
+  token = body.idToken;
+  tokenUntil = Date.now() + (Number(body.expiresIn) - 60) * 1000;
+  store.set("session", session);
+  $("password").value = "";
+  syncNote = "Loading your progress…";
+  refreshAccount();
+  $("accountMessage").textContent = syncNote;
+  await sync().catch(() => {}); // if offline now, it syncs later
+  if (session) showMap();
+  else showAccount();
+}
+
+$("openAccount").addEventListener("click", showAccount);
+$("closeAccount").addEventListener("click", () => { $("account").hidden = true; showMap(); });
+$("loginForm").addEventListener("submit", e => { e.preventDefault(); busy(signIn); });
+$("tabNew").addEventListener("click", () => chooseTab(true));
+$("tabOld").addEventListener("click", () => chooseTab(false));
+$("showPassword").addEventListener("change", e => { $("password").type = e.target.checked ? "text" : "password"; });
+$("guest").addEventListener("click", () => { guest = true; showMap(); });
+$("forgot").addEventListener("click", () => busy(async () => {
+  const email = $("email").value.trim();
+  if (!email) { $("accountMessage").textContent = "Type your email first."; return; }
+  await authCall("sendOobCode", { requestType: "PASSWORD_RESET", email });
+  $("accountMessage").textContent = "If that email has an account, a reset link is on its way.";
+}));
+$("signOut").addEventListener("click", () => busy(async () => {
+  await sync(); // if this fails we stay signed in, so nothing is lost
+  forgetSession();
+  clearDevice();
+  guest = false;
+  syncNote = "";
+  chooseTab(false);
+  showAccount();
+  $("accountMessage").textContent = "Signed out. Your progress is safe in your account.";
+}));
+$("deleteAccount").addEventListener("click", () => busy(async () => {
+  const password = $("deletePassword").value;
+  if (!password) { $("accountMessage").textContent = "Type your password to delete your account."; return; }
+  const body = await authCall("signInWithPassword", { email: session.email, password, returnSecureToken: true });
+  clearTimeout(syncTimer);
+  await syncing.catch(() => {});
+  await request(saveUrl(body.localId), { method: "DELETE", headers: { Authorization: "Bearer " + body.idToken } });
+  await authCall("delete", { idToken: body.idToken });
+  forgetSession();
+  clearDevice();
+  $("deletePassword").value = "";
+  guest = false;
+  syncNote = "";
+  chooseTab(true);
+  showAccount();
+  $("accountMessage").textContent = "Your account and saved progress were deleted.";
+}));
+addEventListener("online", () => { if (session) sync().catch(() => {}); });
+document.addEventListener("visibilitychange", () => { if (session && store.get("dirty")) sync().catch(() => {}); });
+
 paintPage();
 showMap();
+refreshAccount();
+if (session && configured()) sync().then(
+  () => { if (!$("map").hidden) showMap(); },
+  () => { if (!session && !$("map").hidden) showMap(); });
 
 const walkKeys = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
-for (const side of ["left", "right"]) {
-  const button = $(side);
-  button.addEventListener("pointerdown", e => {
-    button.setPointerCapture(e.pointerId);
-    held[side].add("button");
-  });
-  for (const end of ["pointerup", "pointercancel", "lostpointercapture"])
-    button.addEventListener(end, () => held[side].delete("button"));
+// Hold an arrow to walk, or slide your thumb from one arrow to the other
+const fingers = new Map(); // pointer id -> side being pressed
+function press(id, side) {
+  const old = fingers.get(id);
+  if (old) { held[old].delete(id); $(old).classList.remove("pressed"); }
+  if (!side) return fingers.delete(id);
+  fingers.set(id, side);
+  held[side].add(id);
+  $(side).classList.add("pressed");
 }
+$("pad").addEventListener("pointerdown", e => {
+  if (!e.target.classList.contains("move")) return;
+  e.preventDefault();
+  $("pad").setPointerCapture(e.pointerId);
+  press(e.pointerId, e.target.id);
+});
+$("pad").addEventListener("pointermove", e => {
+  if (!fingers.has(e.pointerId)) return;
+  const box = $("pad").getBoundingClientRect();
+  press(e.pointerId, e.clientX < box.left + box.width / 2 ? "left" : "right");
+});
+for (const end of ["pointerup", "pointercancel", "lostpointercapture"])
+  $("pad").addEventListener(end, e => press(e.pointerId, null));
+for (const end of ["pointerup", "pointercancel", "pointerleave"])
+  $("jump").addEventListener(end, () => $("jump").classList.remove("pressed"));
+$("jump").addEventListener("pointerdown", () => {
+  $("jump").classList.add("pressed");
+  navigator.vibrate?.(15);
+});
+// no pop-up menus when a button is held down
+$("play").addEventListener("contextmenu", e => e.preventDefault());
+if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+addEventListener("touchstart", () => document.body.classList.add("touch"), { once: true, passive: true });
+
 addEventListener("keyup", e => { if (walkKeys[e.code]) held[walkKeys[e.code]].delete(e.code); });
 addEventListener("blur", () => { held.left.clear(); held.right.clear(); });
 addEventListener("keydown", e => {
