@@ -1,0 +1,1138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunny Sisiw</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body {
+    min-height: 100vh; display: grid; place-items: center; padding: 12px;
+    background: #e9dff2 center / cover fixed;
+    font-family: Mali, ui-rounded, "Comic Sans MS", "Chalkboard SE", cursive; font-weight: 500; color: #8a5a5c;
+  }
+  main {
+    width: 100%; max-width: 720px; text-align: center; padding: 14px 12px 18px;
+    background: #fff8edeb; border: 3px solid #d7a99b; border-radius: 34px;
+    box-shadow: inset 0 0 0 5px #fffdf8, inset 0 0 0 7px #f3cfc6, 0 14px 40px #6b4a7040;
+  }
+  h1 { font-size: 2rem; color: #e57f9b; text-shadow: 2px 2px 0 #fff, 4px 4px 0 #f6cdd5; }
+  .scores { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0; }
+  .scores span { background: #fffdf8; border: 2px solid #e5bcae; border-radius: 99px; padding: 3px 14px; }
+  .hint { margin: 4px 0; font-weight: 700; }
+  #message { min-height: 1.6em; font-weight: 700; margin-bottom: 8px; }
+  canvas {
+    display: block; width: 100%; aspect-ratio: 2 / 1; touch-action: none; cursor: pointer;
+    border: 4px solid #d7a99b; border-radius: 24px; background: #dcebf3;
+  }
+  button {
+    margin: 10px 2px 0; font: inherit; font-weight: 700; font-size: 1rem; color: #fff; text-shadow: 0 1px 1px #a8566e;
+    background: linear-gradient(#f7b3c2, #ea89a2); border: 2px solid #c97386; border-radius: 99px;
+    padding: 9px 20px; cursor: pointer; box-shadow: inset 0 2px 0 #ffffff88, 0 4px 0 #c97386;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  button:active { transform: translateY(3px); box-shadow: inset 0 2px 0 #ffffff88, 0 1px 0 #c97386; }
+  button:focus-visible { outline: 3px solid #8f75c4; outline-offset: 2px; }
+  #jump { padding: 11px 36px; font-size: 1.2rem; }
+  .move { padding: 11px 22px; }
+  #result p { font-size: 2rem; margin-top: 6px; }
+  #modes button { opacity: 0.55; margin-bottom: 10px; }
+  #modes button[aria-pressed="true"] { opacity: 1; background: linear-gradient(#c9b4ee, #a78fd8); border-color: #8a73bd; box-shadow: 0 4px 0 #8a73bd; }
+  #items { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 10px 0; }
+  .item { background: #fffdf8; border: 2px dashed #e0ab9f; border-radius: 22px; padding: 12px 6px; }
+  .item .icon { font-size: 2.2rem; }
+  button:disabled { background: #d9ccd0; border-color: #b9a5ab; box-shadow: 0 4px 0 #b9a5ab; cursor: default; }
+  #trail {
+    height: min(58vh, 520px); overflow-y: auto; max-width: 400px; margin: 0 auto;
+    border: 4px solid #d7a99b; border-radius: 28px; background: #cde3b4;
+  }
+  #path { position: relative; max-width: 360px; margin: 0 auto; background-size: 100% 100%; }
+  #path .node {
+    position: absolute; transform: translate(-50%, -50%); width: 62px; height: 62px; margin: 0; padding: 0;
+    font-size: 1.3rem; line-height: 1; touch-action: pan-y; border: 3px solid #fffaf2;
+    box-shadow: 0 0 0 2px #c97386, 0 6px 0 2px #c97386;
+  }
+  #path .node small { display: block; font-size: 0.6rem; }
+  #path .node.done { background: linear-gradient(#ffe29a, #f6bd62); box-shadow: 0 0 0 2px #c68b4b, 0 6px 0 2px #c68b4b; }
+  #path .node:disabled { background: linear-gradient(#e5dce6, #c6b7cb); box-shadow: 0 0 0 2px #9f8da6, 0 6px 0 2px #9f8da6; }
+  #path .node.current { animation: bounce 0.9s infinite alternate; }
+  @keyframes bounce { to { margin-top: -8px; } }
+  .region {
+    position: absolute; transform: translateY(-50%); background: #fffaf2ee; border: 2px solid #d7a99b;
+    border-radius: 99px; padding: 2px 10px; font-size: 0.75rem; font-weight: 700; pointer-events: none;
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>☀️ Sunny Sisiw 🐥</h1>
+  <section id="map">
+    <div class="scores">
+      <span>🪙 <b id="wallet">0</b></span>
+      <span>🛡️ <b id="shieldCount">0</b></span>
+    </div>
+    <p class="hint">Pick a difficulty, then tap a level!</p>
+    <button id="openShop">🛍️ Shop</button>
+    <div id="modes">
+      <button data-mode="easy">🌱 Easy</button>
+      <button data-mode="normal">🌼 Normal</button>
+      <button data-mode="hard">🔥 Hard</button>
+    </div>
+    <div id="trail"><div id="path"></div></div>
+  </section>
+  <section id="shop" hidden>
+    <div class="scores"><span>🪙 <b id="shopWallet">0</b></span></div>
+    <p class="hint" id="shopMessage">Spend the coins you earn in the game!</p>
+    <div id="items"></div>
+    <button id="closeShop">🗺️ Back to map</button>
+  </section>
+  <section id="play" hidden>
+  <div class="scores">
+    <span>Level: <b id="level">1</b></span>
+    <span>Score: <b id="score">0</b></span>
+    <span>Goal: <b id="goal">0</b></span>
+    <span>🪙 <b id="coins">0</b></span>
+  </div>
+  <p id="message"></p>
+  <canvas id="game" width="1200" height="600" aria-label="Game area"></canvas>
+  <div id="result" hidden>
+    <p id="stars"></p>
+    <button id="next">Next level ➜</button>
+    <button id="retry">Play again</button>
+  </div>
+  <button id="left" class="move" aria-label="Walk left">◀</button>
+  <button id="jump">Jump!</button>
+  <button id="right" class="move" aria-label="Walk right">▶</button>
+  <br>
+  <button id="back">🗺️ Map</button>
+  <button id="sound">🔊 Sound on</button>
+  </section>
+</main>
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+ctx.scale(2, 2); // draw at double resolution for sharp graphics
+const $ = id => document.getElementById(id);
+const W = 600, H = 300, GROUND = 250, PX = 90;
+
+const LEVELS = 20;
+const MODES = {
+  easy:   { speed: 0.95, virus: 0.9, goal: 1,   passes: 2, gap: 1.05, extraFrom: 12 },
+  normal: { speed: 1.1,  virus: 1.2, goal: 1.1, passes: 3, gap: 0.95, extraFrom: 4 },
+  hard:   { speed: 1.25, virus: 1.5, goal: 1.25, passes: 4, gap: 0.9,  extraFrom: 1 }
+};
+let mode = "normal", tries = 0;
+let progress = { easy: [], normal: [], hard: [] }; // stars earned per level
+try {
+  const saved = JSON.parse(localStorage.getItem("sunnysisiw-progress"));
+  for (const key in progress) if (Array.isArray(saved?.[key])) progress[key] = saved[key];
+} catch (e) {}
+
+// Coins are earned by playing. No real money is involved.
+const ITEMS = [
+  { id: "shield", icon: "🛡️", name: "Bubble Shield", price: 40, note: "Blocks one hit" },
+  { id: "ribbon", icon: "🎀", name: "Pink Ribbon", price: 60, note: "Outfit" },
+  { id: "flower", icon: "🌸", name: "Flower Crown", price: 120, note: "Outfit" },
+  { id: "wizard", icon: "🧙", name: "Dream Hat", price: 200, note: "Outfit" },
+  { id: "crown", icon: "👑", name: "Golden Crown", price: 350, note: "Outfit" }
+];
+let wallet = { coins: 0, shields: 0, owned: [], hat: "" };
+try {
+  const saved = JSON.parse(localStorage.getItem("sunnysisiw-wallet"));
+  if (saved && Array.isArray(saved.owned)) wallet = { ...wallet, ...saved };
+} catch (e) {}
+function saveWallet() {
+  try { localStorage.setItem("sunnysisiw-wallet", JSON.stringify(wallet)); } catch (e) {}
+}
+let coins = [], nextCoin = 1;
+
+const goalFor = n => Math.round((100 + (n - 1) * 15) * MODES[mode].goal);
+const virusChance = () => Math.min(0.85, (0.35 + level * 0.025) * MODES[mode].virus);
+
+let words = [];
+let px = 90, facing = 1, walking = false; // the chick's position
+const held = { left: new Set(), right: new Set() };
+let state = "map", obstacles, y, vy, score, zap, blast, nextSpawn, clock = 0, overAt = 0;
+reset();
+
+// Sounds are generated in the browser, so no audio files are needed
+let audio = null, muted = false;
+
+function tone(from, to, length, wave = "sine", delay = 0, volume = 0.15) {
+  if (muted || !audio) return;
+  const start = audio.currentTime + delay;
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = wave;
+  osc.frequency.setValueAtTime(from, start);
+  osc.frequency.exponentialRampToValueAtTime(to, start + length);
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + length);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(start);
+  osc.stop(start + length);
+}
+
+const sounds = {
+  jump:  () => tone(350, 750, 0.15),
+  boom:  () => tone(220, 40, 0.5, "sawtooth"),
+  zap:   () => [0, 0.07, 0.14].forEach(d => tone(900, 1800, 0.06, "square", d, 0.08)),
+  wave:  () => { tone(180, 500, 0.3, "triangle"); tone(500, 160, 0.35, "triangle", 0.3); },
+  drip:  () => tone(900, 300, 0.12),
+  star:  () => [660, 880, 1320].forEach((f, i) => tone(f, f, 0.15, "sine", i * 0.09)),
+  oof:   () => [440, 330, 220].forEach((f, i) => tone(f, f * 0.9, 0.2, "triangle", i * 0.15))
+};
+
+function pop(text, color) {
+  words.push({ text, color, age: 0 });
+  if (words.length > 3) words.shift();
+}
+
+function reset() {
+  px = PX; facing = 1; walking = false;
+  words = [];
+  coins = []; nextCoin = 1;
+  obstacles = []; y = 0; vy = 0; score = 0; zap = 0; blast = 0; nextSpawn = 1;
+}
+
+function say(text) { $("message").textContent = text; }
+
+// Viruses cross the whole screen, then come back for more
+function trySpawnVirus() {
+  const rules = MODES[mode];
+  const viruses = obstacles.filter(o => o.type === "virus").length;
+  if (viruses >= (level >= rules.extraFrom ? 2 : 1)) return false;
+  const speed = virusSpeed();
+  if (!isClear(W + 60, speed)) return false;
+  obstacles.push({
+    type: "virus", mode: "move", x: W + 60, speed, angry: level >= 5,
+    passes: rules.passes + (level >= 10 ? 1 : 0), turnIn: 0.3 + Math.random() * 0.5, feints: 2
+  });
+  return true;
+}
+
+function virusSpeed() { return 240 + Math.random() * 90 + Math.min(level, 12) * 6; }
+
+// True if something new would not reach the chick at the same moment as another enemy
+function isClear(x, speed, self) {
+  const arrival = (x - px) / speed;
+  return !obstacles.some(o => {
+    if (o === self || o.mode === "wait") return false;
+    if (Math.abs(o.x - px) < 40) return arrival < MODES[mode].gap;
+    const eta = (o.x - px) / o.speed;
+    return eta > 0 && Math.abs(eta - arrival) < MODES[mode].gap;
+  });
+}
+
+function moveVirus(o, t) {
+  o.turnIn -= t;
+  if (o.mode === "wait") {
+    if (o.turnIn > 0) return;
+    const speed = virusSpeed() * (o.x < 0 ? -1 : 1); // negative speed moves right
+    if (!isClear(o.x, speed, o)) return; // wait for an opening
+    o.speed = speed;
+    o.mode = "move";
+    o.turnIn = 0.3 + Math.random() * 0.5;
+    o.feints = 2;
+    return;
+  }
+  const gone = (o.speed > 0 && o.x < -60) || (o.speed < 0 && o.x > W + 60);
+  if (gone) {
+    o.passes--;
+    if (o.passes <= 0) { o.mode = "gone"; return; }
+    o.x = o.speed > 0 ? -60 : W + 60;
+    o.speed = 0;
+    o.mode = "wait";
+    o.turnIn = 0.25 + Math.random() * 0.8;
+    pop(o.x < 0 ? "⬅ IT'S BACK!" : "IT'S BACK! ➡", "#8b4fd0");
+    sounds.drip();
+    return;
+  }
+  // random fake-outs, only while still far from the chick
+  const far = Math.abs(o.x - px) > 200 && o.x > 20 && o.x < W - 20;
+  if (o.retreating) {
+    if (o.turnIn <= 0 || !far) {
+      o.speed = -o.speed * 2;
+      o.retreating = false;
+      o.turnIn = 0.4 + Math.random() * 0.7;
+    }
+  } else if (far && o.feints > 0 && o.turnIn <= 0) {
+    o.speed = -o.speed / 2; // back away, then charge again
+    o.retreating = true;
+    o.feints--;
+    o.turnIn = 0.15 + Math.random() * 0.4;
+  }
+}
+
+// Only spawn if it reaches the player well apart from other obstacles
+function trySpawn(type) {
+  const speed = type === "wave" ? 420 : 260;
+  const x = W + 40;
+  if (!isClear(x, speed)) return false;
+  obstacles.push({ type, speed, x });
+  return true;
+}
+
+function jump() {
+  if (state === "map" || state === "won") return;
+  // Browsers only allow audio after a click or key press
+  const AudioClass = window.AudioContext || window.webkitAudioContext;
+  if (!audio && AudioClass) audio = new AudioClass();
+  if (audio && audio.state === "suspended") audio.resume();
+  if (state !== "playing") {
+    if (performance.now() - overAt < 500) return;
+    if (state === "over") { tries++; reset(); }
+    $("result").hidden = true;
+    state = "playing";
+  }
+  if (y > 0) return;
+  vy = 620;
+  sounds.jump();
+  const pick = Math.floor(Math.random() * 4);
+  if (pick === 0) {
+    blast = 0.01;
+    // shockwaves clear cacti and waves, but viruses are immune
+    obstacles = obstacles.filter(o => o.type === "virus" || o.x > px + 260 || o.x < px - 30);
+    say("💥 SHOCKWAVE! Cacti go poof, viruses survive!");
+    sounds.boom(); pop("KABOOM!", "#ff4f8b");
+  } else if (pick === 1) {
+    zap = 2;
+    say("⚡ ZAP! Zoom zoom!");
+    sounds.zap(); pop("ZOOM!", "#ff9f1c");
+  } else if (pick === 2) {
+    if (trySpawn("wave")) {
+      say("🌊 WAVE INCOMING!");
+      sounds.wave(); pop("SPLASH!", "#2b8fd9");
+    } else {
+      say("💧 ...something is rumbling");
+      sounds.drip(); pop("drip...", "#2b8fd9");
+    }
+  } else {
+    score += 15;
+    say("🌟 LUCKY STAR! +15");
+    sounds.star(); pop("YAY! +15", "#a65bd9");
+  }
+}
+
+function update(dt) {
+  // higher levels and harder modes are faster, up to a safe limit
+  const t = dt * Math.min(1.5, (1 + (level - 1) * 0.015) * MODES[mode].speed * (zap > 0 ? 1.2 : 1));
+  zap = Math.max(0, zap - dt);
+  if (blast > 0) { blast += dt; if (blast > 0.5) blast = 0; }
+
+  // walking (limited so there is room to react on both sides)
+  const direction = (held.right.size ? 1 : 0) - (held.left.size ? 1 : 0);
+  walking = direction !== 0;
+  if (walking) facing = direction;
+  px = Math.min(510, Math.max(90, px + direction * 260 * dt));
+
+  vy -= 1800 * t;
+  y = Math.max(0, y + vy * t);
+  if (y === 0) vy = 0;
+
+  nextSpawn -= t;
+  if (nextSpawn <= 0) {
+    if (Math.random() < virusChance()) trySpawnVirus();
+    else trySpawn("cactus");
+    nextSpawn = 0.25 + Math.random() * 0.7;
+  }
+  for (const o of obstacles) {
+    if (o.type === "virus") moveVirus(o, t);
+    o.x -= o.speed * t;
+  }
+  obstacles = obstacles.filter(o => o.type === "virus"
+    ? o.mode !== "gone"
+    : o.x > -60);
+
+  // collect floating coins
+  nextCoin -= t;
+  if (nextCoin <= 0) {
+    coins.push({ x: W + 20, h: Math.random() < 0.5 ? 0 : 75 });
+    nextCoin = 1 + Math.random() * 1.5;
+  }
+  for (const c of coins) {
+    c.x -= 260 * t;
+    if (Math.abs(c.x - px) < 32 && Math.abs(c.h - y) < 36) {
+      c.taken = true;
+      wallet.coins += 2;
+      saveWallet();
+      tone(990, 1480, 0.1);
+    }
+  }
+  coins = coins.filter(c => !c.taken && c.x > -20);
+
+  score += t * 20;
+  const attacker = obstacles.find(o => Math.abs(o.x - px) < 30 && y < 30);
+  if (attacker && wallet.shields > 0) {
+    wallet.shields--;
+    saveWallet();
+    obstacles = obstacles.filter(o => o !== attacker);
+    say("🛡️ Your bubble shield saved you!");
+    pop("SAVED!", "#2b8fd9");
+    sounds.star();
+  } else if (attacker) {
+    state = "over";
+    overAt = performance.now();
+    say("🥺 Oof! Tap or press Space to try again");
+    sounds.oof(); words = []; pop("Oh nooo!", "#d94d84");
+    showResult(false);
+  } else if (score >= goalFor(level)) {
+    win();
+  }
+}
+
+// ================= Pastel storybook art (all painted with code) =================
+const INK = "#9a6f6a"; // soft brown outline
+
+const SCENES = [
+  { name: "Wisteria Village", type: "village", sky: ["#cfe6f5", "#fdf3ee"], hill: ["#c3d6c4", "#b4d3a8"], grass: "#bcd9a0", wisteria: true },
+  { name: "Lotus Pond", type: "pond", sky: ["#e6d9f6", "#d9efe6"], hill: ["#a9cdc4", "#93c2b0"], grass: "#aed0a6", wisteria: true },
+  { name: "Sweetheart Bakery", type: "bakery", sky: ["#c9e7f7", "#fff1f0"], hill: ["#d4e6c2", "#c2dca9"], grass: "#c6e0a6", sakura: true },
+  { name: "Sunset Village", type: "village", sky: ["#f6c9d8", "#ffeccc"], hill: ["#d3bfd6", "#c6c7a0"], grass: "#cbd39a", wisteria: true },
+  { name: "Moonlit Pond", type: "pond", sky: ["#8f90c8", "#d4c6ea"], hill: ["#8ea3bd", "#7a9fa8"], grass: "#93b7a3", wisteria: true, night: true }
+];
+let scene = 0, level = 1, fade = 0;
+
+let seed = 1;
+const rand = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647); };
+const choose = list => list[Math.floor(rand(0, list.length - 0.001))];
+
+// c is the canvas being painted
+function blob(c, x, y, rx, ry, fill, line, turn = 0) {
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+  c.fillStyle = fill; c.fill();
+  if (line) { c.strokeStyle = line; c.lineWidth = 1.4; c.stroke(); }
+}
+function oval(x, y, rx, ry, color) { blob(ctx, x, y, rx, ry, color); }
+
+function shapePath(c, d, fill, line = INK) {
+  const path = new Path2D(d);
+  c.fillStyle = fill; c.fill(path);
+  if (line) { c.strokeStyle = line; c.lineWidth = 1.4; c.lineJoin = "round"; c.stroke(path); }
+}
+
+function box(c, x, y, w, h, r, fill, line = INK) {
+  c.beginPath(); c.roundRect(x, y, w, h, r);
+  c.fillStyle = fill; c.fill();
+  if (line) { c.strokeStyle = line; c.lineWidth = 1.4; c.stroke(); }
+}
+
+function flower(c, x, y, r, color) {
+  const turn = rand(0, 2);
+  for (let i = 0; i < 5; i++) {
+    const a = turn + i * 1.2566;
+    blob(c, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.56, r * 0.46, color, r > 5 ? "#c9929655" : null, a);
+  }
+  blob(c, x, y, r * 0.3, r * 0.3, "#ffdc8a");
+}
+
+const PETALS = ["#f6a9bd", "#ffd0dc", "#fffaf2", "#c9b2ee", "#ffc4a8"];
+
+function bush(c, x, y, w, h, greens = ["#9fc58f", "#b5d39e", "#c8dfae"], flowers = 8) {
+  for (let i = 0; i < 26; i++) {
+    const dx = rand(-1, 1), dy = rand(0, 1) * (1 - dx * dx * 0.7);
+    blob(c, x + dx * w / 2, y - dy * h, rand(5, 11), rand(4, 9), greens[Math.min(2, Math.floor(dy * 3))]);
+  }
+  for (let i = 0; i < flowers; i++) {
+    const dx = rand(-0.9, 0.9);
+    flower(c, x + dx * w / 2, y - rand(0.15, 1) * h * (1 - dx * dx * 0.6), rand(2.5, 5.5), choose(PETALS));
+  }
+}
+
+// hydrangea: a round bunch of tiny blooms
+function hydrangea(c, x, y, r, color) {
+  blob(c, x, y + r * 0.6, r * 1.2, r * 0.7, "#a8c996");
+  for (let i = 0; i < r * 2; i++) {
+    const a = rand(0, 6.3), d = Math.sqrt(rand()) * r;
+    flower(c, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, rand(2.4, 4), rand() < 0.7 ? color : "#fff4fb");
+  }
+}
+
+function wisteria(c, x, y, length) {
+  c.strokeStyle = "#9db37e"; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + length); c.stroke();
+  const tones = rand() < 0.5 ? ["#b59be0", "#c9b1ee", "#ddccf7"] : ["#c8a3dd", "#dcbbee", "#f0dbf8"];
+  for (let i = 0; i < length; i += 3) {
+    const wide = 11 * (1 - i / length) + 2;
+    for (let k = 0; k < 3; k++)
+      blob(c, x + rand(-wide, wide), y + i + rand(-2, 2), rand(2, 4.2), rand(1.8, 3.4), choose(tones), null, rand(0, 3));
+  }
+}
+
+function leaves(c, x, y, spread, count) {
+  for (let i = 0; i < count; i++)
+    blob(c, x + rand(-spread, spread), y + rand(-10, 14), rand(6, 11), rand(2.5, 4.5),
+      choose(["#a9c68b", "#c2d79a", "#8fb383"]), null, rand(-0.9, 0.9));
+}
+
+function cloud(c, x, y, s) {
+  c.fillStyle = "#ffffffd0";
+  c.beginPath();
+  [[-24, 4, 15], [-6, -6, 20], [17, -1, 17], [34, 6, 11], [4, 7, 18]].forEach(([dx, dy, r]) => {
+    c.moveTo(x + (dx + r) * s, y + dy * s);
+    c.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2);
+  });
+  c.fill();
+}
+
+function house(c, x, y, s) {
+  const roof = choose(["#e59a93", "#d98c9f", "#e8ac8e"]);
+  box(c, x - 14 * s, y - 24 * s, 28 * s, 24 * s, 2, choose(["#fff6ea", "#fde6e4"]), "#b08c86");
+  shapePath(c, `M${x - 18 * s} ${y - 22 * s}L${x} ${y - 40 * s}L${x + 18 * s} ${y - 22 * s}Z`, roof, "#b08c86");
+  for (const dx of [-8, 3]) box(c, x + dx * s, y - 18 * s, 5 * s, 7 * s, 2, "#a9bfd8", null);
+}
+
+function cypress(c, x, y, s) {
+  blob(c, x, y - 22 * s, 6 * s, 24 * s, "#8fb29a");
+  blob(c, x - 2 * s, y - 20 * s, 3 * s, 18 * s, "#a6c4a8");
+}
+
+function kitten(c, x, y, s, coat, patch) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  shapePath(c, "M10 -4C26 -2 24 -22 17 -24C13 -22 22 -12 9 -10Z", patch);
+  blob(c, 0, -10, 13, 12, coat, INK);
+  blob(c, 6, -9, 5, 7, patch);
+  shapePath(c, "M-14 -28L-13 -44L-3 -36Z", patch);
+  shapePath(c, "M14 -28L13 -44L3 -36Z", coat);
+  blob(c, 0, -28, 15, 12.5, coat, INK);
+  blob(c, -6, -35, 7, 4, patch);
+  for (const dx of [-6, 6]) { blob(c, dx, -27, 2.3, 2.8, "#4d3534"); blob(c, dx + 0.7, -28, 0.8, 0.8, "#fff"); blob(c, dx * 1.6, -22, 3, 1.8, "#ffb4ba99"); }
+  blob(c, 0, -23, 1.5, 1.1, "#e88e92");
+  for (const dx of [-6, 5]) blob(c, dx, 0, 4.5, 3, "#fffaf4", INK);
+  c.restore();
+}
+
+function bunny(c, x, y, s) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  for (const side of [-1, 1]) { blob(c, side * 8, -52, 5.5, 15, "#fffaf3", INK, side * 0.18); blob(c, side * 8, -52, 2.4, 10, "#ffc9d0", null, side * 0.18); }
+  shapePath(c, "M-14 0C-14 -26 14 -26 14 0Z", "#f7b3c2");
+  blob(c, 0, -30, 18, 15, "#fffaf3", INK);
+  for (const dx of [-7, 7]) { blob(c, dx, -31, 2.2, 2.8, "#4d3534"); blob(c, dx * 1.6, -25, 3.8, 2.2, "#ffb4ba"); }
+  shapePath(c, "M-3 -26Q0 -22 3 -26", "#fffaf3");
+  blob(c, 9, -43, 5, 3.5, "#f58fa8", INK, -0.5); blob(c, 17, -40, 5, 3.5, "#f58fa8", INK, 0.7);
+  c.restore();
+}
+
+function bridge(c, x, y) {
+  blob(c, x, y + 4, 62, 13, "#a9d3e3");
+  shapePath(c, `M${x - 70} ${y}Q${x} ${y - 54} ${x + 70} ${y}L${x + 56} ${y + 2}Q${x} ${y - 34} ${x - 56} ${y + 2}Z`, "#d8b190");
+  for (let i = -3; i <= 3; i++) {
+    const bx = x + i * 19, by = y - 27 * (1 - (i * i) / 13);
+    box(c, bx - 2, by - 18, 4, 19, 2, "#c99e7e");
+  }
+  shapePath(c, `M${x - 62} ${y - 20}Q${x} ${y - 68} ${x + 62} ${y - 20}L${x + 61} ${y - 15}Q${x} ${y - 62} ${x - 61} ${y - 15}Z`, "#e3c2a2");
+  kitten(c, x - 14, y - 33, 0.62, "#fff3e2", "#f2bd86");
+  kitten(c, x + 20, y - 31, 0.55, "#f4efec", "#b7aaa8");
+}
+
+function mailbox(c, x, y) {
+  box(c, x - 3, y - 34, 6, 36, 2, "#bf9578");
+  shapePath(c, `M${x - 18} ${y - 32}V${y - 46}C${x - 18} ${y - 64} ${x + 18} ${y - 64} ${x + 18} ${y - 46}V${y - 32}Z`, "#e9a3ae");
+  box(c, x - 10, y - 48, 17, 11, 2, "#fff8ee");
+  shapePath(c, `M${x - 10} ${y - 48}l8.5 6l8.5 -6`, "#fff8ee");
+}
+
+function lantern(c, x, y) {
+  box(c, x - 6, y - 22, 12, 22, 2, "#d5d2c8");
+  box(c, x - 15, y - 44, 30, 22, 4, "#e4e0d5");
+  for (const dx of [-9, 2]) box(c, x + dx, y - 39, 7, 11, 3, "#ffe7a6");
+  shapePath(c, `M${x - 26} ${y - 43}Q${x} ${y - 70} ${x + 26} ${y - 43}Z`, "#cfcabc");
+  blob(c, x, y - 60, 4, 4, "#d5d2c8", INK);
+}
+
+function lotus(c, x, y, s) {
+  blob(c, x, y + 3 * s, 17 * s, 6 * s, "#9cc592", "#6f9e7b");
+  const white = rand() < 0.3;
+  for (const turn of [-1.1, 1.1, -0.55, 0.55, 0])
+    blob(c, x + turn * 7 * s, y - 4 * s + Math.abs(turn) * 2 * s, 3.8 * s, 9 * s, white ? "#fffaf0" : "#f8b8c8", "#cf8e9d", turn);
+  blob(c, x, y, 3 * s, 2 * s, "#ffdc7a");
+}
+
+function reeds(c, x, y, h) {
+  for (let i = 0; i < 9; i++) {
+    const dx = rand(-14, 14), top = y - rand(h * 0.5, h);
+    c.strokeStyle = choose(["#7fae8d", "#98c09a", "#b1ceaa"]); c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(x + dx * 0.4, y); c.quadraticCurveTo(x + dx * 0.5, (y + top) / 2, x + dx * 1.4, top); c.stroke();
+  }
+  if (rand() < 0.7) blob(c, x, y - h * 0.9, 3, 11, "#b98f76", INK);
+}
+
+function iris(c, x, y) {
+  reeds(c, x, y, 34);
+  for (const turn of [-1.2, 1.2, 0]) blob(c, x + turn * 6, y - 38 + Math.abs(turn) * 4, 4.5, 8, "#b9a0e8", "#8a73bd", turn);
+  blob(c, x, y - 36, 2, 3, "#ffe18c");
+}
+
+function sakura(c, x, y) {
+  shapePath(c, `M${x - 7} ${y}C${x - 2} ${y - 50} ${x - 16} ${y - 70} ${x - 40} ${y - 96}L${x - 33} ${y - 98}C${x - 14} ${y - 84} ${x - 2} ${y - 80} ${x + 2} ${y - 70}C${x + 8} ${y - 90} ${x + 22} ${y - 100} ${x + 34} ${y - 104}C${x + 18} ${y - 84} ${x + 10} ${y - 50} ${x + 9} ${y}Z`, "#c29684");
+  for (let i = 0; i < 90; i++) {
+    const a = rand(0, 6.3), d = Math.sqrt(rand());
+    blob(c, x + Math.cos(a) * d * 70, y - 112 + Math.sin(a) * d * 40, rand(8, 17), rand(7, 13), choose(["#f7bccb", "#fbd0da", "#f2a9bd"]));
+  }
+  for (let i = 0; i < 28; i++) flower(c, x + rand(-65, 65), y - 112 + rand(-34, 30), rand(3, 5.5), "#fff0f3");
+}
+
+function bakery(c, x, y) {
+  box(c, x - 80, y - 118, 160, 120, 14, "#fdf0da");
+  shapePath(c, `M${x - 62} ${y - 112}C${x - 70} ${y - 140} ${x - 30} ${y - 156} ${x} ${y - 154}C${x + 30} ${y - 156} ${x + 70} ${y - 140} ${x + 62} ${y - 112}Z`, "#fbe5c8");
+  box(c, x - 44, y - 138, 88, 24, 12, "#fff6e8");
+  c.fillStyle = "#dd7f96"; c.font = "bold 12px ui-rounded, 'Comic Sans MS', cursive"; c.textAlign = "center";
+  c.fillText("♡ Sisiw Café ♡", x, y - 122);
+  for (let i = 0; i < 22; i++) {
+    const vx = x - 78 + i * 7.4, vy = y - 112 - Math.sin(i / 21 * Math.PI) * 32;
+    if (i < 6 || i > 15) { blob(c, vx, vy, 7, 5, "#a6c791"); if (i % 2) flower(c, vx, vy - 3, 4.5, choose(PETALS)); }
+  }
+  for (let i = 0; i < 8; i++) {
+    const ax = x - 84 + i * 21;
+    shapePath(c, `M${ax} ${y - 104}H${ax + 21}V${y - 84}Q${ax + 10.5} ${y - 70} ${ax} ${y - 84}Z`, i % 2 ? "#fff3ee" : "#f5b4c0", "#c98d92");
+  }
+  shapePath(c, `M${x - 66} ${y}V${y - 46}C${x - 66} ${y - 72} ${x - 28} ${y - 72} ${x - 28} ${y - 46}V${y}Z`, "#f2a9b7");
+  shapePath(c, `M${x - 47} ${y - 36}C${x - 62} ${y - 47} ${x - 52} ${y - 58} ${x - 47} ${y - 50}C${x - 42} ${y - 58} ${x - 32} ${y - 47} ${x - 47} ${y - 36}Z`, "#cfeaf0");
+  blob(c, x - 34, y - 24, 2.5, 2.5, "#ffd56b", INK);
+  box(c, x - 14, y - 64, 82, 46, 12, "#fff9ee");
+  for (let i = 0; i < 4; i++) {
+    const cx = x - 2 + i * 20;
+    shapePath(c, `M${cx - 7} ${y - 34}H${cx + 7}L${cx + 5} ${y - 23}H${cx - 5}Z`, "#d9a982");
+    blob(c, cx, y - 37, 8, 6, i % 2 ? "#fff0e4" : "#f7b9c6", INK); blob(c, cx, y - 44, 2.5, 2.5, "#e5677f");
+  }
+  box(c, x - 18, y - 20, 90, 6, 3, "#e8c9a8");
+}
+
+// Paints a picture once. "loop" paints neighbours too, so scrolling has no seam.
+function paint(w, h, draw, loop = true, sharp = 2) {
+  const cv = document.createElement("canvas");
+  cv.width = w * sharp; cv.height = h * sharp;
+  const c = cv.getContext("2d");
+  c.scale(sharp, sharp);
+  const start = Math.floor(rand(1, 99999));
+  for (const shift of loop ? [-w, 0, w] : [0]) {
+    seed = start;
+    c.save(); c.translate(shift, 0); draw(c); c.restore();
+  }
+  return cv;
+}
+
+const painted = [];
+function layersFor(index) {
+  if (painted[index]) return painted[index];
+  const s = SCENES[index];
+  seed = 1000 + index * 97;
+
+  const sky = paint(W, H, c => {
+    const g = c.createLinearGradient(0, 0, 0, GROUND);
+    g.addColorStop(0, s.sky[0]); g.addColorStop(1, s.sky[1]);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (s.night) {
+      blob(c, 480, 66, 24, 24, "#fff6d6");
+      for (let i = 0; i < 60; i++) blob(c, rand(0, W), rand(0, 130), 1.1, 1.1, "#fffbe8");
+    }
+    c.globalAlpha = s.night ? 0.35 : 1;
+    cloud(c, 110, 70, 1.1); cloud(c, 330, 48, 0.8); cloud(c, 510, 105, 0.9);
+  }, false);
+
+  const far = paint(900, H, c => {
+    [[0, 150, s.hill[0]], [1, 185, s.hill[1]]].forEach(([n, base, color]) => {
+      c.fillStyle = color; c.beginPath(); c.moveTo(0, H);
+      for (let x = 0; x <= 900; x += 10) c.lineTo(x, base + Math.sin(x / 900 * Math.PI * (4 + n * 2) + n * 2) * 20);
+      c.lineTo(900, H); c.fill();
+      if (s.type === "pond") for (let i = 0; i < 70; i++) {
+        const x = rand(0, 900);
+        blob(c, x, base + Math.sin(x / 900 * Math.PI * (4 + n * 2) + n * 2) * 20 + rand(-5, 20), rand(10, 24), rand(10, 20),
+          choose(["#a4c9b8", "#bcd8c0", "#d9c4e4", "#8fbcae"]));
+      }
+    });
+    if (s.type !== "pond") for (let town = 80; town < 900; town += 330)
+      for (let i = 0; i < 9; i++) {
+        const x = town + i * 17 + rand(-5, 5), y = 188 + rand(-20, 12);
+        if (i % 3 === 1) cypress(c, x + 9, y, rand(0.6, 0.9));
+        house(c, x, y, rand(0.55, 0.85));
+      }
+    c.fillStyle = "#fff7f433"; c.fillRect(0, 100, 900, 120); // morning haze
+  });
+
+  const mid = paint(1200, H, c => {
+    if (s.type === "pond") {
+      const g = c.createLinearGradient(0, 188, 0, GROUND);
+      g.addColorStop(0, "#c4e2de"); g.addColorStop(1, s.night ? "#6f9bb0" : "#8fc3c3");
+      c.fillStyle = g; c.fillRect(0, 195, 1200, 60);
+      for (let i = 0; i < 90; i++) { c.fillStyle = "#ffffff77"; c.fillRect(rand(0, 1200), rand(200, 244), rand(8, 26), 1.2); }
+      for (let i = 0; i < 22; i++) lotus(c, i * 56 + rand(-14, 14), rand(212, 240), rand(0.55, 1));
+      for (let x = 60; x < 1200; x += 190) reeds(c, x, 232, rand(50, 78));
+      for (let x = 150; x < 1200; x += 400) { blob(c, x, 224, 34, 11, "#cbcab4", INK); lantern(c, x, 220); }
+      for (const [x, coat, patch] of [[330, "#fffaf0", "#f5d9b8"], [730, "#fff3e2", "#a98f88"], [1060, "#ffdcab", "#f0b074"]]) {
+        blob(c, x, 230, 30, 9, "#c8c6ac", INK); kitten(c, x, 227, 0.75, coat, patch);
+      }
+      for (let x = 30; x < 1200; x += 240) iris(c, x, 248);
+    } else {
+      for (let x = 0; x < 1200; x += 46) bush(c, x + rand(-12, 12), 250, rand(55, 85), rand(24, 44));
+      if (s.type === "bakery") {
+        for (const x of [210, 810]) { sakura(c, x + 130, 240); bakery(c, x, 240); }
+        bunny(c, 320, 248, 0.95); bunny(c, 700, 248, 0.8); mailbox(c, 600, 248);
+        for (let x = 500; x < 580; x += 18) shapePath(c, `M${x} 248V220L${x + 7} 212L${x + 14} 220V248Z`, "#f4dcc0");
+      } else {
+        bridge(c, 250, 234); bridge(c, 860, 234);
+        mailbox(c, 460, 248); kitten(c, 486, 249, 0.7, "#fff3e2", "#c4a99c");
+        mailbox(c, 1100, 248); bunny(c, 640, 248, 0.75);
+      }
+      for (let x = 20; x < 1200; x += 72)
+        if (rand() < 0.75) hydrangea(c, x, 240 + rand(-3, 5), rand(9, 15), choose(["#c5b0ee", "#f6b6cb", "#b9cdf2"]));
+    }
+    c.fillStyle = "#fffaf526"; c.fillRect(0, 232, 1200, 20);
+  });
+
+  const top = paint(W, H, c => {
+    if (s.wisteria) {
+      for (let x = 4; x < W; x += 13) {
+        const edge = x < 130 || x > 480;
+        wisteria(c, x + rand(-5, 5), rand(-6, 10), edge ? rand(55, 112) : rand(18, 55));
+      }
+      for (let x = 0; x < W; x += 24) leaves(c, x, 4, 20, 8);
+    } else {
+      for (let x = 0; x < W; x += 12) blob(c, x, rand(-8, 12), rand(14, 22), rand(10, 17), choose(["#f7bccb", "#fbd3dc", "#f2aec0"]));
+      for (let i = 0; i < 36; i++) flower(c, rand(0, W), rand(2, 24), rand(3.5, 6), "#fff1f4");
+    }
+  });
+
+  const ground = paint(W, H, c => {
+    c.fillStyle = s.grass; c.fillRect(0, GROUND - 3, W, H);
+    c.fillStyle = s.night ? "#d2c4bb" : "#f0dcc4";
+    c.beginPath(); c.roundRect(-20, GROUND + 3, W + 40, 31, 8); c.fill();
+    for (let x = 0; x < W; x += 60) blob(c, x + rand(-6, 6), GROUND + 17 + rand(-4, 4), rand(19, 27), rand(8, 11), s.night ? "#e3dad6" : "#fbefdf", "#c7a99299");
+    for (let i = 0; i < 170; i++) blob(c, rand(0, W), rand(GROUND - 4, GROUND + 3), rand(2, 6), rand(1.5, 3.5), choose(["#a9cc8f", "#cfe4ae", "#98bd87"]));
+    for (let x = 0; x < W; x += 33) bush(c, x + rand(-8, 8), H + 6, rand(38, 56), rand(14, 25), undefined, 5);
+  });
+
+  return (painted[index] = { sky, far, mid, top, ground });
+}
+
+function scrollLayer(layer, speed, drop = 0) {
+  const width = layer.width / 2, x = -((clock * speed) % width);
+  for (let at = x; at < W; at += width) ctx.drawImage(layer, at, drop, width, H);
+}
+
+function drawScenery() {
+  const l = layersFor(scene);
+  ctx.drawImage(l.sky, 0, 0, W, H);
+  scrollLayer(l.far, 10);
+  scrollLayer(l.mid, 45);
+  scrollLayer(l.top, 24);
+  scrollLayer(l.ground, 120);
+}
+
+// drifting petals and little butterflies
+function drawParticles() {
+  const s = SCENES[scene];
+  for (let i = 0; i < 18; i++) {
+    const x = W - ((clock * (22 + (i % 5) * 8) + i * 97) % (W + 40)) + 20;
+    const y = (i * 61 + clock * (14 + i % 4 * 5)) % GROUND + Math.sin(clock * 2 + i) * 6;
+    if (s.night && i % 2) { blob(ctx, x, y, 5, 5, "#fff3a833"); blob(ctx, x, y, 1.7, 1.7, "#fff8c4"); }
+    else blob(ctx, x, y, 4.2, 2.4, s.sakura ? "#f7a8bdcc" : "#cdb2f0cc", null, clock * 1.6 + i);
+  }
+  for (let i = 0; i < 2; i++) {
+    const x = 660 - ((clock * (40 + i * 15) + i * 370) % 720), y = 105 + i * 45 + Math.sin(clock * 3 + i * 2) * 18;
+    const flap = 2 + Math.abs(Math.sin(clock * 12 + i)) * 5;
+    for (const side of [-1, 1]) blob(ctx, x + side * flap, y - 2, flap, 6, i ? "#f8bacb" : "#c7b0ee", INK, side * 0.4);
+    blob(ctx, x, y, 1.3, 6, "#7c5a60");
+  }
+}
+
+function twinkle(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.fill();
+}
+
+function face(x, y, sad) {
+  for (const dx of [-8, 9]) {
+    oval(x + dx, y, 2.8, sad ? 1.2 : 3.6, "#4d3534");
+    if (!sad) oval(x + dx + 1, y - 1.3, 1, 1, "#fff");
+  }
+  oval(x - 14, y + 7, 5, 3, "#ff9fae99");
+  oval(x + 15, y + 7, 5, 3, "#ff9fae99");
+  ctx.strokeStyle = "#4d3534"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
+  ctx.beginPath();
+  if (sad) ctx.arc(x + 0.5, y + 11, 3.5, Math.PI, 0);
+  else ctx.arc(x + 0.5, y + 5, 3, 0.15, Math.PI - 0.15);
+  ctx.stroke();
+}
+
+function drawHat(x, cy) {
+  const shape = (color, points) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    points.forEach(([dx, dy], i) => i ? ctx.lineTo(x + dx, cy + dy) : ctx.moveTo(x + dx, cy + dy));
+    ctx.fill();
+  };
+  if (wallet.hat === "ribbon") {
+    shape("#ff5fa2", [[-4, -24], [-22, -34], [-22, -14]]);
+    shape("#ff5fa2", [[-4, -24], [14, -34], [14, -14]]);
+    oval(x - 4, cy - 24, 5, 5, "#ffc1dc");
+  } else if (wallet.hat === "flower") {
+    ["#ff8fc0", "#ffffff", "#c29bff", "#ffffff", "#ff8fc0"].forEach((color, i) => {
+      const fx = x - 20 + i * 10, fy = cy - 21 - Math.sin(i / 4 * Math.PI) * 7;
+      for (let a = 0; a < 5; a++) oval(fx + Math.cos(a * 1.257) * 4, fy + Math.sin(a * 1.257) * 4, 3.5, 3.5, color);
+      oval(fx, fy, 2.5, 2.5, "#ffd23f");
+    });
+  } else if (wallet.hat === "wizard") {
+    shape("#7d5cd6", [[-22, -19], [-2, -58], [22, -19]]);
+    oval(x, cy - 19, 28, 5, "#5f43b0");
+    twinkle(x - 1, cy - 33, 7, "#fff27a");
+  } else if (wallet.hat === "crown") {
+    shape("#ffc928", [[-18, -18], [-20, -40], [-9, -30], [0, -45], [9, -30], [20, -40], [18, -18]]);
+    oval(x, cy - 24, 4, 4, "#ff4f8b");
+  }
+}
+
+function drawEnemy(o) {
+  blob(ctx, o.x, GROUND + 5, 24, 4, "#6b4a5522");
+  if (o.type === "wave") {
+    shapePath(ctx, `M${o.x - 28} ${GROUND + 2}C${o.x - 38} ${GROUND - 38} ${o.x - 6} ${GROUND - 54} ${o.x - 2} ${GROUND - 32}C${o.x + 14} ${GROUND - 40} ${o.x + 36} ${GROUND - 18} ${o.x + 28} ${GROUND + 2}Z`, "#a8dcee", "#5f8fb0");
+    blob(ctx, o.x - 17, GROUND - 34, 7, 5, "#fff");
+    blob(ctx, o.x - 8, GROUND - 41, 4, 3, "#fff");
+    face(o.x + 3, GROUND - 17, false);
+    return;
+  }
+  if (o.type === "virus") {
+    const y = GROUND - 24 + Math.sin(clock * 9) * 2;
+    const [body, shade] = o.angry ? ["#f08c9c", "#a94c66"] : ["#bda3e8", "#7a5fa8"];
+    if (o.speed) for (let i = 1; i <= 3; i++)
+      blob(ctx, o.x + Math.sign(o.speed) * (24 + i * 10), y + Math.sin(clock * 15 + i) * 6, 6 - i, 6 - i, body + "aa");
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.698 + clock * (o.speed > 0 ? -4 : 4);
+      blob(ctx, o.x + Math.cos(a) * 24, y + Math.sin(a) * 22, 5.5, 5.5, body, shade);
+    }
+    blob(ctx, o.x, y, 22, 20.5, body, shade);
+    blob(ctx, o.x - 8, y - 12, 7, 3.5, "#ffffff77", null, -0.5);
+    face(o.x, y - 1, false);
+    ctx.strokeStyle = "#4d3534"; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(o.x - 13, y - 10); ctx.lineTo(o.x - 4, y - 6);
+    ctx.moveTo(o.x + 14, y - 10); ctx.lineTo(o.x + 5, y - 6);
+    ctx.stroke();
+    return;
+  }
+  // potted cactus
+  for (const [dx, dy] of [[-16, -33], [16, -38]]) blob(ctx, o.x + dx, GROUND + dy, 7, 11, "#9fcf9c", "#5f8f6d");
+  blob(ctx, o.x, GROUND - 31, 15, 24, "#b3dcab", "#5f8f6d");
+  face(o.x, GROUND - 38, false);
+  flower(ctx, o.x + 2, GROUND - 56, 8, "#f6a2bb");
+  shapePath(ctx, `M${o.x - 19} ${GROUND - 19}H${o.x + 19}L${o.x + 13} ${GROUND + 3}H${o.x - 13}Z`, "#eaa995");
+  box(ctx, o.x - 21, GROUND - 23, 42, 8, 3, "#f3bfa9");
+}
+
+function draw() {
+  seed = 7; // keeps small flowers still between frames
+  drawScenery();
+  seed = 7;
+  if (zap > 0) { ctx.fillStyle = "#fff1a833"; ctx.fillRect(0, 0, W, H); }
+
+  if (blast > 0) {
+    const r = blast * 420;
+    ctx.strokeStyle = `rgba(240,128,160,${1 - blast * 2})`;
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(px, GROUND - 24 - y, r, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 8; i++) flower(ctx, px + Math.cos(i * 0.785) * r, GROUND - 24 - y + Math.sin(i * 0.785) * r, 7 * (1 - blast * 2), "#ffc4d4");
+  }
+
+  for (const c of coins) {
+    const cy = GROUND - 22 - c.h, wide = Math.max(3, 10 * Math.abs(Math.cos(clock * 4)));
+    blob(ctx, c.x, cy, wide, 10, "#ffd76e", "#c58a45");
+    blob(ctx, c.x, cy, wide * 0.55, 5.5, "#ffeaa6");
+  }
+
+  obstacles.filter(o => o.mode !== "wait").forEach(drawEnemy);
+
+  // warning bubbles on the side a virus will come from
+  for (const o of obstacles.filter(o => o.mode === "wait")) {
+    const wx = o.x < 0 ? 22 : W - 22, r = 15 + Math.sin(clock * 20) * 2.5;
+    blob(ctx, wx, GROUND - 28, r, r, "#fff4ef", "#d9607d");
+    ctx.fillStyle = "#d9486c"; ctx.font = "bold 21px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("!", wx, GROUND - 21);
+  }
+
+  // our chick hero
+  const grounded = state === "playing" && y === 0;
+  const step = grounded && walking ? Math.sin(clock * 28) : 0;
+  const bob = grounded ? Math.sin(clock * (walking ? 28 : 8)) * 2 : 0;
+  const cy = GROUND - 28 - y + bob;
+  blob(ctx, px, GROUND + 5, Math.max(8, 24 - y / 8), 4, "#6b4a5530");
+  blob(ctx, px - 10 + step * 6, cy + 26 - Math.max(0, step) * 6, 8, 4, "#f7a766", "#b4704c");
+  blob(ctx, px + 10 - step * 6, cy + 26 - Math.max(0, -step) * 6, 8, 4, "#f7a766", "#b4704c");
+  if (y > 0) for (let i = 1; i <= 4; i++)
+    flower(ctx, px - facing * (24 + i * 13), cy + 8 + Math.sin(clock * 12 + i) * 8, 6 - i, "#fff2c9");
+  shapePath(ctx, `M${px - 2} ${cy - 23}C${px - 10} ${cy - 40} ${px + 2} ${cy - 36} ${px + 1} ${cy - 28}C${px + 6} ${cy - 40} ${px + 14} ${cy - 32} ${px + 5} ${cy - 23}Z`, "#ffe27d", "#b8814f");
+  blob(ctx, px, cy, 27, 26, "#ffe690", "#b8814f");
+  blob(ctx, px + 2 * facing, cy + 9, 18, 13, "#fff2bd");
+  blob(ctx, px - 22 * facing, cy + 6 - (y > 0 ? 10 : 0), 8, 12, "#ffda72", "#b8814f", facing * (y > 0 ? 0.9 : 0.3));
+  face(px + 3 * facing, cy - 5, state === "over");
+  drawHat(px, cy);
+  if (wallet.shields > 0) blob(ctx, px, cy - 2, 39, 39, "#c6efff33", "#7fbcd9");
+
+  drawParticles();
+  if (fade > 0) { ctx.fillStyle = `rgba(255,250,246,${fade})`; ctx.fillRect(0, 0, W, H); }
+
+  // floating words
+  ctx.font = 'bold 30px Mali, ui-rounded, "Comic Sans MS", cursive';
+  ctx.textAlign = "center";
+  ctx.lineJoin = "round";
+  words.forEach((w, i) => {
+    const wy = 105 + i * 36 - w.age * 34;
+    ctx.globalAlpha = state === "over" || state === "won" ? 1 : Math.max(0, 1 - w.age);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "#fffaf4";
+    ctx.strokeText(w.text, W / 2, wy);
+    ctx.fillStyle = "#b8597a";
+    ctx.fillText(w.text, W / 2, wy);
+  });
+  ctx.globalAlpha = 1;
+}
+
+// A tall painted garden path for the level map
+function paintMap(height, spot) {
+  seed = 4242;
+  const wide = 360, band = height / 4;
+  return paint(wide, height, c => {
+    // from the top: moonlit pond, lotus pond, bakery, village garden
+    const colors = ["#b9b2e0", "#a9d6d2", "#f9dfe0", "#cde3b4"];
+    const g = c.createLinearGradient(0, 0, 0, height);
+    colors.forEach((color, i) => { g.addColorStop(i / 4 + 0.04, color); g.addColorStop(i / 4 + 0.21, color); });
+    c.fillStyle = g; c.fillRect(0, 0, wide, height);
+    for (let i = 0; i < 1500; i++) blob(c, rand(0, wide), rand(0, height), rand(2, 9), rand(1.5, 4), choose(["#ffffff2e", "#7fae8f22"]));
+
+    // winding path
+    const trail = new Path2D();
+    for (let i = 0; i < LEVELS; i++) { const p = spot(i); i ? trail.lineTo(p.x * 3.6, p.y) : (trail.moveTo(p.x * 3.6, height), trail.lineTo(p.x * 3.6, p.y)); }
+    c.lineCap = c.lineJoin = "round";
+    c.strokeStyle = "#f4e2ca99"; c.lineWidth = 34; c.stroke(trail);
+    for (let i = 0; i < LEVELS - 1; i++) {
+      const a = spot(i), b = spot(i + 1);
+      for (const k of [0.34, 0.66]) blob(c, (a.x + (b.x - a.x) * k) * 3.6, a.y + (b.y - a.y) * k, 13, 8, "#fff3e2", "#c4a48c", rand(-0.4, 0.4));
+    }
+    for (let i = 0; i < LEVELS; i++) {
+      const p = spot(i), x = p.x * 3.6, side = x > wide / 2 ? -1 : 1;
+      const far = x + side * rand(130, 165), near = x - side * rand(60, 80), zone = Math.floor(p.y / band);
+      blob(c, x, p.y + 12, 46, 22, "#e6ddc8", "#b59f8d");
+      if (zone <= 1) { // ponds
+        blob(c, far, p.y, 62, 34, zone ? "#8fc6c9" : "#8da2c9", "#ffffff99");
+        lotus(c, far - 22, p.y + 8, 0.9); lotus(c, far + 24, p.y - 12, 0.65);
+        if (i % 3 === 0) kitten(c, far, p.y + 2, 0.8, "#fff6ea", choose(["#f2bd86", "#a99793"]));
+        else if (i % 3 === 1) lantern(c, near, p.y + 6); else iris(c, near, p.y + 22);
+      } else {
+        bush(c, far, p.y + 24, 100, 36);
+        if (zone === 2) { if (i % 5 === 2) bakery(c, far - side * 8, p.y + 28); else if (i % 5 === 0 || i % 5 === 4) sakura(c, far, p.y + 32); else if (i % 5 === 1) bunny(c, far, p.y + 16, 0.9); }
+        else { if (i % 4 === 0) house(c, far, p.y + 6, 1.5); else if (i % 4 === 1) bridge(c, far - side * 6, p.y + 16); else if (i % 4 === 2) mailbox(c, far, p.y + 14); else kitten(c, far, p.y + 12, 0.9, "#fff3e2", "#f2bd86"); }
+        hydrangea(c, near, p.y + 14, 13, choose(["#c5b0ee", "#f6b6cb", "#b9cdf2"]));
+      }
+      for (let k = 0; k < 7; k++) flower(c, rand() < 0.5 ? rand(4, 70) : rand(290, 356), p.y + rand(-40, 45), rand(3, 7), choose(PETALS));
+    }
+    for (let x = 6; x < wide; x += 13) wisteria(c, x, rand(-4, 6), x < 80 || x > 280 ? rand(60, 130) : rand(16, 36));
+    for (let x = 0; x < wide; x += 22) leaves(c, x, 3, 18, 7);
+  }, false);
+}
+
+// The garden painted behind the whole page
+function paintPage() {
+  seed = 99;
+  const art = paint(420, 900, c => {
+    const g = c.createLinearGradient(0, 0, 0, 900);
+    g.addColorStop(0, "#cfe3f4"); g.addColorStop(0.5, "#fbeef0"); g.addColorStop(0.62, "#c5dcae"); g.addColorStop(1, "#b4d19c");
+    c.fillStyle = g; c.fillRect(0, 0, 420, 900);
+    cloud(c, 90, 230, 1.4); cloud(c, 320, 330, 1.1);
+    blob(c, 80, 600, 220, 100, "#c1d8bc"); blob(c, 360, 610, 220, 110, "#b6d3ac");
+    for (let i = 0; i < 9; i++) { house(c, 190 + i * 24, 545 + rand(-16, 16), rand(0.8, 1.2)); if (i % 3 === 0) cypress(c, 203 + i * 24, 550, 1); }
+    c.fillStyle = "#a9d3dd"; c.beginPath(); c.ellipse(140, 740, 190, 62, -0.1, 0, 7); c.fill();
+    bridge(c, 115, 730); mailbox(c, 350, 760); kitten(c, 300, 800, 1.4, "#fff3e2", "#f2bd86"); bunny(c, 62, 838, 1.3);
+    lotus(c, 220, 760, 1.2); lotus(c, 275, 735, 0.8);
+    for (let i = 0; i < 60; i++) {
+      const x = rand(0, 420), y = rand(790, 900);
+      if (x > 100 && x < 270 && y < 860) continue;
+      i % 4 ? bush(c, x, y, rand(50, 80), rand(20, 36)) : hydrangea(c, x, y, rand(14, 22), choose(["#c5b0ee", "#f6b6cb"]));
+    }
+    for (let x = 4; x < 420; x += 12) wisteria(c, x, rand(-8, 8), x < 90 || x > 330 ? rand(150, 330) : rand(30, 120));
+    for (let x = 0; x < 420; x += 18) leaves(c, x, 5, 18, 9);
+  }, false);
+  document.body.style.backgroundImage = `url(${art.toDataURL("image/jpeg", 0.9)})`;
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.033);
+  last = now;
+  fade = Math.max(0, fade - dt * 1.5);
+  if (state !== "over") clock += dt;
+  if (state === "playing") {
+    for (const w of words) w.age += dt;
+    words = words.filter(w => w.age < 1);
+    update(dt);
+  }
+  $("score").textContent = Math.floor(score);
+  $("level").textContent = level;
+  $("goal").textContent = goalFor(level);
+  $("coins").textContent = wallet.coins;
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+function showResult(won) {
+  $("result").hidden = false;
+  $("next").hidden = !won || level === LEVELS;
+  $("retry").textContent = won ? "Play again" : "Try again";
+  $("stars").textContent = won ? "⭐".repeat(Math.max(1, 3 - tries)) : "";
+}
+
+function win() {
+  state = "won";
+  const earned = Math.max(1, 3 - tries); // fewer tries, more stars
+  const firstWin = !progress[mode][level - 1];
+  // full prize the first time, a small one for replays
+  let prize = firstWin ? 20 + earned * 10 : 10;
+  if (firstWin && level % 5 === 0) prize += 100; // treasure chest
+  wallet.coins += prize;
+  saveWallet();
+  progress[mode][level - 1] = Math.max(progress[mode][level - 1] || 0, earned);
+  try { localStorage.setItem("sunnysisiw-progress", JSON.stringify(progress)); } catch (e) {}
+  say(level === LEVELS ? "👑 You finished every level!" : "🎉 Level " + level + " complete!");
+  words = []; pop("YOU WIN!", "#ff4f8b");
+  pop((firstWin && level % 5 === 0 ? "🎁 TREASURE +" : "🪙 +") + prize, "#d98a14");
+  sounds.star();
+  showResult(true);
+}
+
+function startLevel(n) {
+  level = n;
+  scene = (n - 1) % SCENES.length;
+  tries = 0;
+  overAt = 0;
+  reset();
+  state = "ready";
+  $("map").hidden = true;
+  $("play").hidden = false;
+  $("result").hidden = true;
+  say("Level " + n + ": " + SCENES[scene].name + ". Tap or press Space!");
+}
+
+let mapArt = null;
+function showMap() {
+  state = "map";
+  held.left.clear(); held.right.clear();
+  $("play").hidden = true;
+  $("map").hidden = false;
+  $("shop").hidden = true;
+  $("wallet").textContent = wallet.coins;
+  $("shieldCount").textContent = wallet.shields;
+  for (const b of $("modes").children) b.setAttribute("aria-pressed", b.dataset.mode === mode);
+
+  // a winding trail, with level 1 at the bottom
+  const path = $("path"), gap = 90, height = LEVELS * gap + 40;
+  const spot = i => ({ x: 50 + Math.sin(i * 1.1) * 28, y: height - 70 - i * gap });
+  path.style.height = height + "px";
+  mapArt = mapArt || paintMap(height, spot).toDataURL("image/jpeg", 0.9);
+  path.style.backgroundImage = `url(${mapArt})`;
+  path.innerHTML = "";
+  ["🌷 Wisteria Garden", "🧁 Sweet Bakery", "🪷 Lotus Pond", "🌙 Moonlit Pond"].forEach((name, r) => {
+    const label = document.createElement("span");
+    label.className = "region";
+    label.textContent = name;
+    label.style.top = spot(r * 5).y + 42 + "px";
+    label.style.left = "8px";
+    path.appendChild(label);
+  });
+
+  let unlocked = 0; // index of the first level not yet beaten
+  while (unlocked < LEVELS && progress[mode][unlocked]) unlocked++;
+  let current;
+  for (let i = 0; i < LEVELS; i++) {
+    const node = document.createElement("button"), stars = progress[mode][i] || 0;
+    node.className = "node" + (stars ? " done" : "") + (i === unlocked ? " current" : "");
+    node.style.left = spot(i).x + "%";
+    node.style.top = spot(i).y + "px";
+    node.disabled = i > unlocked;
+    node.setAttribute("aria-label", "Level " + (i + 1) + (node.disabled ? ", locked" : ""));
+    node.innerHTML = node.disabled ? "🔒" : (i + 1) + (stars ? `<small>${"⭐".repeat(stars)}</small>` : (i + 1) % 5 === 0 ? "<small>🎁</small>" : "");
+    node.addEventListener("click", () => startLevel(i + 1));
+    path.appendChild(node);
+    if (i === Math.min(unlocked, LEVELS - 1)) current = spot(i).y;
+  }
+  $("trail").scrollTop = current - $("trail").clientHeight / 2;
+}
+
+function showShop() {
+  $("map").hidden = true;
+  $("shop").hidden = false;
+  $("shopWallet").textContent = wallet.coins;
+  $("items").innerHTML = "";
+  for (const item of ITEMS) {
+    const owned = wallet.owned.includes(item.id), wearing = wallet.hat === item.id;
+    const card = document.createElement("div");
+    card.className = "item";
+    const extra = item.id === "shield" ? ` (you have ${wallet.shields})` : "";
+    card.innerHTML = `<div class="icon">${item.icon}</div><b>${item.name}</b><br><small>${item.note}${extra}</small><br>`;
+    const button = document.createElement("button");
+    button.textContent = wearing ? "Take off" : owned ? "Wear" : "🪙 " + item.price;
+    button.disabled = !owned && wallet.coins < item.price;
+    button.addEventListener("click", () => {
+      if (owned) wallet.hat = wearing ? "" : item.id;
+      else {
+        if (wallet.coins < item.price) return;
+        wallet.coins -= item.price;
+        if (item.id === "shield") wallet.shields++;
+        else { wallet.owned.push(item.id); wallet.hat = item.id; }
+      }
+      saveWallet();
+      showShop();
+      $("shopMessage").textContent = "✨ Done! " + item.name;
+    });
+    card.appendChild(button);
+    $("items").appendChild(card);
+  }
+}
+$("openShop").addEventListener("click", showShop);
+$("closeShop").addEventListener("click", showMap);
+
+for (const b of $("modes").children)
+  b.addEventListener("click", () => { mode = b.dataset.mode; showMap(); });
+$("back").addEventListener("click", showMap);
+$("next").addEventListener("click", () => startLevel(level + 1));
+$("retry").addEventListener("click", () => startLevel(level));
+paintPage();
+showMap();
+
+const walkKeys = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
+for (const side of ["left", "right"]) {
+  const button = $(side);
+  button.addEventListener("pointerdown", e => {
+    button.setPointerCapture(e.pointerId);
+    held[side].add("button");
+  });
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"])
+    button.addEventListener(end, () => held[side].delete("button"));
+}
+addEventListener("keyup", e => { if (walkKeys[e.code]) held[walkKeys[e.code]].delete(e.code); });
+addEventListener("blur", () => { held.left.clear(); held.right.clear(); });
+addEventListener("keydown", e => {
+  if (state === "map" || state === "won") return;
+  if (walkKeys[e.code]) { e.preventDefault(); held[walkKeys[e.code]].add(e.code); return; }
+  if (e.code === "ArrowUp" || e.code === "KeyW") { e.preventDefault(); if (!e.repeat) jump(); return; }
+  if (e.code !== "Space") return;
+  e.preventDefault();
+  if (!e.repeat) jump();
+});
+canvas.addEventListener("pointerdown", jump);
+$("jump").addEventListener("pointerdown", jump);
+$("sound").addEventListener("click", e => {
+  muted = !muted;
+  e.target.textContent = muted ? "🔇 Sound off" : "🔊 Sound on";
+  e.target.blur();
+});
+</script>
+</body>
+</html>
