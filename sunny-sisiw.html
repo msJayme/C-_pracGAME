@@ -109,7 +109,8 @@
   #tabs button { opacity: 0.55; font-size: 0.9rem; padding: 8px 14px; }
   #tabs button[aria-pressed="true"] { opacity: 1; background: linear-gradient(#c9b4ee, #a78fd8); border-color: #8a73bd; box-shadow: 0 4px 0 #8a73bd; }
   #peek { display: block; margin-top: 8px; font-size: 0.85rem; }
-  #peek input { display: inline; width: auto; margin: 0 4px 0 0; }
+  #peek input, .check input { display: inline; width: auto; margin: 0 4px 0 0; }
+  .check { display: block; margin-top: 10px; font-size: 0.9rem; }
   #submitLogin { font-size: 1.15rem; padding: 12px 30px; }
   button.link { background: none; border: 0; box-shadow: none; color: #8a73bd; text-shadow: none; text-decoration: underline; }
   button.link:disabled { background: none; box-shadow: none; }
@@ -156,14 +157,16 @@
         <input id="email" type="email" placeholder="Email" autocomplete="email" aria-label="Email">
         <input id="password" type="password" placeholder="Password (6+ characters)" autocomplete="new-password" aria-label="Password">
         <label id="peek"><input type="checkbox" id="showPassword"> Show password</label>
+        <label id="newsRow" class="check"><input type="checkbox" id="wantsNews"> Email me game updates (optional)</label>
         <button type="submit" id="submitLogin" class="needs-cloud">Create account and play</button>
         <br><button type="button" id="forgot" class="needs-cloud link" hidden>Forgot password?</button>
       </form>
       <button type="button" id="guest">Play as guest</button>
-      <p><small>We use your email only to save your game.</small></p>
+      <p><small>We use your email to save your game, and send updates only if you tick the box.</small></p>
     </div>
     <div id="signedIn" hidden>
       <p>Signed in as <b id="who"></b></p>
+      <label class="check"><input type="checkbox" id="newsToggle" disabled> Email me game updates</label>
       <button id="signOut">Sign out</button>
       <details>
         <summary>Delete my account</summary>
@@ -177,8 +180,8 @@
   <section id="play" hidden>
   <div class="scores">
     <span>Level: <b id="level">1</b></span>
-    <span>Score: <b id="score">0</b></span>
-    <span>Goal: <b id="goal">0</b></span>
+    <span>⏱ <b id="time">1:00</b></span>
+    <span id="hearts" aria-label="Hearts left"></span>
     <span>🪙 <b id="coins">0</b></span>
   </div>
   <p id="message"></p>
@@ -214,11 +217,13 @@ const W = 600, H = 300, GROUND = 250, PX = 90;
 
 const LEVELS = 20;
 const MODES = {
-  easy:   { speed: 0.95, virus: 0.9, goal: 1,   passes: 2, gap: 1.05, extraFrom: 12 },
-  normal: { speed: 1.1,  virus: 1.2, goal: 1.1, passes: 3, gap: 0.95, extraFrom: 4 },
-  hard:   { speed: 1.25, virus: 1.5, goal: 1.25, passes: 4, gap: 0.9,  extraFrom: 1 }
+  easy:   { speed: 0.9,  virus: 0.7, hearts: 7, heal: 15, passes: 2, gap: 1.15, extraFrom: 16 },
+  normal: { speed: 1,    virus: 0.9, hearts: 6, heal: 18, passes: 2, gap: 1.05, extraFrom: 9 },
+  hard:   { speed: 1.08, virus: 1.1, hearts: 5, heal: 18, passes: 3, gap: 1.0,  extraFrom: 9 }
 };
-let mode = "normal", tries = 0;
+let mode = "normal", level = 1;
+let hearts = 3, timeLeft = 60, safe = 0; // safe = seconds of protection after a hit
+let healIn = 0; // seconds until a lost heart grows back
 let progress = { easy: [], normal: [], hard: [] }; // stars earned per level
 try {
   const saved = JSON.parse(localStorage.getItem("sunnysisiw-progress"));
@@ -244,14 +249,16 @@ function saveWallet() {
 }
 let coins = [], nextCoin = 1;
 
-const goalFor = n => Math.round((100 + (n - 1) * 15) * MODES[mode].goal);
-const virusChance = () => Math.min(0.85, (0.35 + level * 0.025) * MODES[mode].virus);
+// level 1 lasts 1 minute, growing evenly to 2 minutes at the last level
+const lengthFor = n => Math.round(60 + (n - 1) * 60 / (LEVELS - 1));
+const clockText = seconds => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+const virusChance = () => Math.min(0.75, (0.3 + level * 0.018) * MODES[mode].virus);
 
 let words = [];
 let buffered = 0;
 let px = 90, facing = 1, walking = false; // the chick's position
 const held = { left: new Set(), right: new Set() };
-let state = "map", obstacles, y, vy, score, zap, blast, nextSpawn, clock = 0, overAt = 0;
+let state = "map", obstacles, y, vy, zap, blast, nextSpawn, clock = 0, overAt = 0;
 reset();
 
 // Sounds are generated in the browser, so no audio files are needed
@@ -290,7 +297,8 @@ function reset() {
   px = PX; facing = 1; walking = false;
   words = [];
   coins = []; nextCoin = 1; buffered = 0;
-  obstacles = []; y = 0; vy = 0; score = 0; zap = 0; blast = 0; nextSpawn = 1;
+  obstacles = []; y = 0; vy = 0; zap = 0; safe = 0;
+  hearts = MODES[mode].hearts; timeLeft = lengthFor(level); healIn = MODES[mode].heal; blast = 0; nextSpawn = 1;
 }
 
 function say(text) { $("message").textContent = text; }
@@ -379,7 +387,7 @@ function jump() {
   if (audio && audio.state === "suspended") audio.resume();
   if (state !== "playing") {
     if (performance.now() - overAt < 500) return;
-    if (state === "over") { tries++; reset(); }
+    if (state === "over") reset();
     $("result").hidden = true;
     state = "playing";
   }
@@ -407,15 +415,16 @@ function jump() {
       sounds.drip(); pop("drip...", "#2b8fd9");
     }
   } else {
-    score += 15;
-    say("🌟 LUCKY STAR! +15");
-    sounds.star(); pop("YAY! +15", "#a65bd9");
+    wallet.coins += 3;
+    saveWallet();
+    say("🌟 LUCKY STAR! +3 coins");
+    sounds.star(); pop("YAY! +3 🪙", "#a65bd9");
   }
 }
 
 function update(dt) {
   // higher levels and harder modes are faster, up to a safe limit
-  const t = dt * Math.min(1.5, (1 + (level - 1) * 0.015) * MODES[mode].speed * (zap > 0 ? 1.2 : 1));
+  const t = dt * Math.min(1.5, (1 + (level - 1) * 0.008) * MODES[mode].speed * (zap > 0 ? 1.2 : 1));
   zap = Math.max(0, zap - dt);
   if (blast > 0) { blast += dt; if (blast > 0.5) blast = 0; }
 
@@ -465,24 +474,37 @@ function update(dt) {
   }
   coins = coins.filter(c => !c.taken && c.x > -20);
 
-  score += t * 20;
-  const attacker = obstacles.find(o => Math.abs(o.x - px) < 30 && y < 30);
-  if (attacker && wallet.shields > 0) {
-    wallet.shields--;
-    saveWallet();
-    obstacles = obstacles.filter(o => o !== attacker);
-    say("🛡️ Your bubble shield saved you!");
-    pop("SAVED!", "#2b8fd9");
+  timeLeft = Math.max(0, timeLeft - dt); // real seconds
+  safe = Math.max(0, safe - dt);
+  if (hearts < MODES[mode].hearts && (healIn -= dt) <= 0) {
+    hearts++;
+    healIn = MODES[mode].heal;
+    pop("+1 ❤️", "#d94d84");
     sounds.star();
-  } else if (attacker) {
-    state = "over";
-    overAt = performance.now();
-    say("🥺 Oof! Tap or press Space to try again");
-    sounds.oof(); words = []; pop("Oh nooo!", "#d94d84");
-    showResult(false);
-  } else if (score >= goalFor(level)) {
-    win();
   }
+  const attacker = safe > 0 ? null : obstacles.find(o => Math.abs(o.x - px) < 30 && y < 30);
+  if (attacker) {
+    obstacles = obstacles.filter(o => o !== attacker);
+    safe = 2;
+    if (wallet.shields > 0) {
+      wallet.shields--;
+      saveWallet();
+      say("🛡️ Your bubble shield saved you!");
+      pop("SAVED!", "#2b8fd9");
+      sounds.star();
+    } else if (--hearts > 0) {
+      say("💔 Ouch! " + hearts + (hearts === 1 ? " heart left!" : " hearts left"));
+      pop("Ouch!", "#d94d84");
+      sounds.oof();
+    } else {
+      state = "over";
+      overAt = performance.now();
+      say("🥺 Oof! Tap or press Space to try again");
+      sounds.oof(); words = []; pop("Oh nooo!", "#d94d84");
+      showResult(false);
+    }
+  }
+  if (state === "playing" && timeLeft <= 0) win();
 }
 
 // ================= Pastel storybook art (all painted with code) =================
@@ -495,7 +517,7 @@ const SCENES = [
   { name: "Sunset Village", type: "village", sky: ["#f6c9d8", "#ffeccc"], hill: ["#d3bfd6", "#c6c7a0"], grass: "#cbd39a", wisteria: true },
   { name: "Moonlit Pond", type: "pond", sky: ["#8f90c8", "#d4c6ea"], hill: ["#8ea3bd", "#7a9fa8"], grass: "#93b7a3", wisteria: true, night: true }
 ];
-let scene = 0, level = 1, fade = 0;
+let scene = 0, fade = 0;
 
 let seed = 1;
 const rand = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647); };
@@ -978,6 +1000,8 @@ function draw() {
   drawHat(px, cy);
   if (wallet.shields > 0) blob(ctx, px, cy - 2, 39, 39, "#c6efff33", "#7fbcd9");
 
+  if (safe > 0 && Math.sin(safe * 30) > 0) blob(ctx, px, GROUND - 30 - y, 36, 36, "#ffffff88", "#e57f9b");
+
   drawParticles();
   if (fade > 0) { ctx.fillStyle = `rgba(255,250,246,${fade})`; ctx.fillRect(0, 0, W, H); }
 
@@ -1075,25 +1099,28 @@ function loop(now) {
     words = words.filter(w => w.age < 1);
     update(dt);
   }
-  $("score").textContent = Math.floor(score);
+  $("time").textContent = clockText(Math.ceil(timeLeft));
   $("level").textContent = level;
-  $("goal").textContent = goalFor(level);
+  $("hearts").textContent = "❤️".repeat(hearts) + "🤍".repeat(Math.max(0, MODES[mode].hearts - hearts));
   $("coins").textContent = wallet.coins;
   draw();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
+// 3 stars for no lost hearts, 2 for losing one, otherwise 1
+const starsEarned = () => Math.max(1, 3 - (MODES[mode].hearts - hearts));
+
 function showResult(won) {
   $("result").hidden = false;
   $("next").hidden = !won || level === LEVELS;
   $("retry").textContent = won ? "Play again" : "Try again";
-  $("stars").textContent = won ? "⭐".repeat(Math.max(1, 3 - tries)) : "";
+  $("stars").textContent = won ? "⭐".repeat(starsEarned()) : "";
 }
 
 function win() {
   state = "won";
-  const earned = Math.max(1, 3 - tries); // fewer tries, more stars
+  const earned = starsEarned();
   const firstWin = !progress[mode][level - 1];
   // full prize the first time, a small one for replays
   let prize = firstWin ? 20 + earned * 10 : 10;
@@ -1113,7 +1140,6 @@ function win() {
 function startLevel(n) {
   level = n;
   scene = (n - 1) % SCENES.length;
-  tries = 0;
   overAt = 0;
   reset();
   state = "ready";
@@ -1121,7 +1147,7 @@ function startLevel(n) {
   $("map").hidden = true;
   $("play").hidden = false;
   $("result").hidden = true;
-  say("Level " + n + ": " + SCENES[scene].name + ". Tap or press Space!");
+  say("Level " + n + ": survive " + clockText(lengthFor(n)) + "! Tap to start.");
 }
 
 let mapArt = null;
@@ -1370,6 +1396,36 @@ function refreshAccount() {
   }
 }
 
+// Only players who agreed are listed in "subscribers". Unticking removes them.
+const newsUrl = uid =>
+  `https://firestore.googleapis.com/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/subscribers/${uid}`;
+
+async function setNews(wanted) {
+  const owner = session, headers = { Authorization: "Bearer " + await idToken() };
+  if (!wanted) return request(newsUrl(owner.uid), { method: "DELETE", headers });
+  return request(newsUrl(owner.uid), {
+    method: "PATCH",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: {
+      email: { stringValue: owner.email },
+      agreedAt: { timestampValue: new Date().toISOString() }
+    } })
+  });
+}
+
+async function loadNews() {
+  const owner = session, box = $("newsToggle");
+  box.disabled = true;
+  box.checked = false;
+  if (!owner || !configured()) return;
+  try {
+    await request(newsUrl(owner.uid), { headers: { Authorization: "Bearer " + await idToken() } });
+    if (session === owner) { box.checked = true; box.disabled = false; }
+  } catch (error) {
+    if (error.status === 404 && session === owner) box.disabled = false; // not subscribed
+  }
+}
+
 function chooseTab(isNew) {
   newPlayer = isNew;
   $("tabNew").setAttribute("aria-pressed", isNew);
@@ -1377,6 +1433,7 @@ function chooseTab(isNew) {
   $("submitLogin").textContent = isNew ? "Create account and play" : "Sign in and continue";
   $("password").autocomplete = isNew ? "new-password" : "current-password";
   $("forgot").hidden = isNew;
+  $("newsRow").hidden = !isNew;
 }
 
 function showAccount() {
@@ -1393,6 +1450,7 @@ function showAccount() {
   $("accountMessage").textContent = !configured() ? "Sign-in isn't set up yet, so play as a guest for now."
     : session ? syncNote : syncNote || "Sign in to play and keep your progress.";
   refreshAccount();
+  loadNews();
   for (const el of $("account").querySelectorAll("#loginForm input, .needs-cloud, #deletePassword, #deleteAccount")) el.disabled = !configured();
 }
 
@@ -1422,8 +1480,14 @@ async function signIn() {
   refreshAccount();
   $("accountMessage").textContent = syncNote;
   await sync().catch(() => {}); // if offline now, it syncs later
-  if (session) showMap();
-  else showAccount();
+  let newsProblem = false;
+  if (action === "signUp" && $("wantsNews").checked) await setNews(true).catch(() => newsProblem = true);
+  $("wantsNews").checked = false;
+  if (session && !newsProblem) showMap();
+  else {
+    showAccount();
+    if (newsProblem) $("accountMessage").textContent = "Account ready, but the update emails weren't saved. Tick the box to try again.";
+  }
 }
 
 $("openAccount").addEventListener("click", showAccount);
@@ -1439,6 +1503,18 @@ $("forgot").addEventListener("click", () => busy(async () => {
   await authCall("sendOobCode", { requestType: "PASSWORD_RESET", email });
   $("accountMessage").textContent = "If that email has an account, a reset link is on its way.";
 }));
+$("newsToggle").addEventListener("change", async e => {
+  const box = e.target, wanted = box.checked;
+  box.disabled = true;
+  try {
+    await setNews(wanted);
+    $("accountMessage").textContent = wanted ? "💌 You'll get game updates." : "Update emails turned off.";
+  } catch (error) {
+    box.checked = !wanted;
+    $("accountMessage").textContent = friendly(error);
+  }
+  box.disabled = false;
+});
 $("signOut").addEventListener("click", () => busy(async () => {
   await sync(); // if this fails we stay signed in, so nothing is lost
   forgetSession();
@@ -1455,6 +1531,7 @@ $("deleteAccount").addEventListener("click", () => busy(async () => {
   const body = await authCall("signInWithPassword", { email: session.email, password, returnSecureToken: true });
   clearTimeout(syncTimer);
   await syncing.catch(() => {});
+  await request(newsUrl(body.localId), { method: "DELETE", headers: { Authorization: "Bearer " + body.idToken } });
   await request(saveUrl(body.localId), { method: "DELETE", headers: { Authorization: "Bearer " + body.idToken } });
   await authCall("delete", { idToken: body.idToken });
   forgetSession();
